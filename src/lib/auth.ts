@@ -1,0 +1,32 @@
+import { supabase } from './supabaseClient'
+
+export async function getSession() {
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw error
+  return data.session
+}
+
+export async function signIn(email: string, password: string) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  return data
+}
+
+export async function signOut() {
+  const { error } = await supabase.auth.signOut()
+  if (error) throw error
+}
+
+export async function fetchMyProfile() {
+  const session = await getSession()
+  if (!session) return null
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('role, retailer_id')
+    .eq('user_id', session.user.id)
+    .single()
+
+  if (error) throw error
+  return data
+}

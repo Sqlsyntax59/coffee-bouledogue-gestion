@@ -1,0 +1,132 @@
+/**
+ * RLS TESTS — Depot Supervision MVP
+ * Promptor v4.2 — STRICT / PRO
+ *
+ * Usage :
+ *   npx ts-node scripts/rls-tests.ts
+ */
+
+import dotenv from 'dotenv'
+dotenv.config({ path: '.env.local' })
+
+import { createClient } from '@supabase/supabase-js'
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY')
+}
+
+async function login(email: string, password: string) {
+  const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  if (!data.session) throw new Error('No session after login')
+  return client
+}
+
+function assert(condition: boolean, message: string) {
+  if (!condition) throw new Error(`❌ ASSERT FAILED: ${message}`)
+  console.log(`✅ ${message}`)
+}
+
+async function run() {
+  console.log('🔐 RLS TESTS — START\n')
+
+  const supplier = { email: 'supplier@test.local', password: 'password123' }
+  const retailerA = { email: 'retailerA@test.local', password: 'password123' }
+  const retailerB = { email: 'retailerB@test.local', password: 'password123' }
+
+  // --------------------------------------------------------------------------
+  // Supplier — diagnostic
+  // --------------------------------------------------------------------------
+
+  const supplierClient = await login(supplier.email, supplier.password)
+
+  // 1) Lire son profil (policy profiles_retailer_read: user_id = auth.uid())
+  const { data: supplierProfile, error: supplierProfileErr } = await supplierClient
+    .from('profiles')
+    .select('*')
+    .limit(5)
+
+  if (supplierProfileErr) throw supplierProfileErr
+
+  console.log('\n[DEBUG] Supplier profiles visible:', supplierProfile)
+
+  // 2) Appeler is_supplier() via RPC (fonction SQL retourne boolean)
+  const { data: isSupplier, error: isSupplierErr } = await supplierClient.rpc('is_supplier')
+
+  // si ta fonction est déclarée sans args, supabase-js la mappe comme ci-dessus
+  // sinon, isSupplierErr nous le dira clairement
+  console.log('[DEBUG] rpc(is_supplier) =>', { isSupplier, isSupplierErr })
+
+  // 3) Lire retailers visibles
+  const { data: allRetailers, error: allRetailersErr } = await supplierClient.from('retailers').select('*')
+  if (allRetailersErr) throw allRetailersErr
+
+  console.log('[DEBUG] Supplier retailers visible count:', allRetailers?.length ?? 0)
+
+  // Assert attendu
+  assert((allRetailers?.length ?? 0) >= 2, 'Supplier/admin voit tous les retailers')
+
+  // --------------------------------------------------------------------------
+  // Retailer A — isolation
+  // --------------------------------------------------------------------------
+
+  const retailerAClient = await login(retailerA.email, retailerA.password)
+
+  const { data: retailersA, error: retailersAErr } = await retailerAClient.from('retailers').select('*')
+  if (retailersAErr) throw retailersAErr
+  assert(retailersA?.length === 1, 'Retailer A ne voit que son retailer')
+
+  const { data: productsA, error: productsAErr } = await retailerAClient.from('products').select('*')
+  if (productsAErr) throw productsAErr
+  assert((productsA?.length ?? 0) > 0, 'Retailer A voit des produits livrés')
+
+  const { data: declarationsA, error: declarationsAErr } = await retailerAClient
+    .from('stock_declarations')
+    .select('*')
+  if (declarationsAErr) throw declarationsAErr
+  const invalidA = declarationsA?.some(d => d.retailer_id !== retailersA?.[0].id)
+  assert(!invalidA, 'Retailer A ne voit que ses déclarations')
+
+  // --------------------------------------------------------------------------
+  // Retailer B — isolation
+  // --------------------------------------------------------------------------
+
+  const retailerBClient = await login(retailerB.email, retailerB.password)
+
+  const { data: retailersB, error: retailersBErr } = await retailerBClient.from('retailers').select('*')
+  if (retailersBErr) throw retailersBErr
+  assert(retailersB?.length === 1, 'Retailer B ne voit que son retailer')
+
+  // --------------------------------------------------------------------------
+  // RPC — pas de fuite cross-retailer
+  // --------------------------------------------------------------------------
+
+  const retailerAId = retailersA![0].id
+
+  const { data: rpcA, error: rpcAErr } = await retailerAClient.rpc('statement_lines', {
+    p_retailer_id: retailerAId,
+    p_period: '2025-01'
+  })
+  if (rpcAErr) throw rpcAErr
+  assert(Array.isArray(rpcA), 'RPC fonctionne pour Retailer A')
+
+  const { error: rpcLeakErr } = await retailerBClient.rpc('statement_lines', {
+    p_retailer_id: retailerAId,
+    p_period: '2025-01'
+  })
+
+  // On attend une erreur / refus.
+  assert(!!rpcLeakErr, 'Retailer B ne peut pas appeler le RPC de A')
+
+  console.log('\n🎉 TOUS LES TESTS RLS SONT OK')
+}
+
+run().catch(err => {
+  console.error('\n🔥 TESTS RLS FAILED\n')
+  console.error(err)
+  process.exit(1)
+})
