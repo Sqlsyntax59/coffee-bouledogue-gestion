@@ -53,7 +53,8 @@ function ExportContent() {
     }
 
     try {
-      const { data, error } = await supabase.rpc('statement_lines', {
+      // Use new ledger-based RPC
+      const { data, error } = await supabase.rpc('ledger_statement_lines', {
         p_retailer_id: retailerId,
         p_period: period,
       })
@@ -65,8 +66,16 @@ function ExportContent() {
         return
       }
 
-      // Generate CSV
-      const headers = ['sku', 'name', 'delivered_until_period_end', 'on_hand_end_period', 'sold_estimate']
+      // Generate CSV with ledger columns
+      const headers = [
+        'sku',
+        'name',
+        'delivered_in_period',
+        'sold_in_period',
+        'adjustments_in_period',
+        'net_delta_in_period',
+        'stock_end_period'
+      ]
       const rows = data.map((row: any) =>
         headers.map((h) => `"${row[h] ?? ''}"`).join(',')
       )
@@ -111,13 +120,19 @@ function ExportContent() {
     <div className="min-h-screen bg-gray-50 p-4">
       <div className="max-w-4xl mx-auto bg-white p-6 rounded shadow">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Export CSV</h1>
+          <h1 className="text-2xl font-bold">Export CSV (Ledger)</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-blue-600 hover:underline"
           >
             Déconnexion
           </button>
+        </div>
+
+        <div className="bg-blue-50 border border-blue-200 p-3 rounded mb-4">
+          <p className="text-sm text-blue-800">
+            ✓ Export basé sur le ledger (source de vérité). Inclut: livraisons, ventes, ajustements, stock fin de période.
+          </p>
         </div>
 
         <nav className="flex gap-4 mb-6 text-sm">

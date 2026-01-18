@@ -143,13 +143,24 @@ function RetailerContent() {
     <div className="min-h-screen bg-gray-50 p-4">
       <div className="max-w-2xl mx-auto bg-white p-6 rounded shadow">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Déclaration Mensuelle</h1>
+          <h1 className="text-2xl font-bold">Déclaration Mensuelle (Audit Snapshot)</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-blue-600 hover:underline"
           >
             Déconnexion
           </button>
+        </div>
+
+        <div className="bg-yellow-50 border border-yellow-200 p-3 rounded mb-4">
+          <p className="text-sm text-yellow-800">
+            ⚠️ Cette déclaration est un <strong>snapshot d'audit</strong> uniquement. Le stock réel est géré via le ledger.
+          </p>
+          <p className="text-xs text-yellow-700 mt-1">
+            Utilisez <Link href="/retailer/stock" className="underline">Stock</Link>,{' '}
+            <Link href="/retailer/sales-report" className="underline">Ventes</Link>,{' '}
+            <Link href="/retailer/adjustments" className="underline">Ajustements</Link> pour la gestion quotidienne.
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
