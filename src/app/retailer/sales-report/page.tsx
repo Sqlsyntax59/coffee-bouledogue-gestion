@@ -26,6 +26,8 @@ function SalesReportContent() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
+  const [existingReport, setExistingReport] = useState<any>(null)
+  const [checkingReport, setCheckingReport] = useState(false)
 
   useEffect(() => {
     async function init() {
@@ -50,6 +52,61 @@ function SalesReportContent() {
     }
     init()
   }, [])
+
+  // Check if report exists when dates change
+  useEffect(() => {
+    if (retailerId && periodStart && periodEnd) {
+      checkExistingReport()
+    }
+  }, [retailerId, periodStart, periodEnd])
+
+  async function checkExistingReport() {
+    if (!retailerId || !periodStart || !periodEnd) return
+
+    setCheckingReport(true)
+    try {
+      const { data: report } = await supabase
+        .from('sales_reports')
+        .select(`
+          id,
+          note,
+          created_at,
+          sales_report_items(product_id, qty_sold)
+        `)
+        .eq('retailer_id', retailerId)
+        .eq('period_start', periodStart)
+        .eq('period_end', periodEnd)
+        .single()
+
+      if (report) {
+        setExistingReport(report)
+        // Pre-fill sales from existing report
+        const salesMap: Record<string, number> = {}
+        report.sales_report_items?.forEach((item: any) => {
+          salesMap[item.product_id] = item.qty_sold
+        })
+        setSales(salesMap)
+        setNote(report.note || '')
+        setMessage(`ℹ️ Rapport existant trouvé (${new Date(report.created_at).toLocaleString('fr-FR')}) - Modifiez les dates pour créer un nouveau rapport`)
+      } else {
+        setExistingReport(null)
+        setSales({})
+        setNote('')
+        setMessage('')
+      }
+    } catch (err: any) {
+      // No report found (404) is normal
+      if (err?.code !== 'PGRST116') {
+        console.error('Error checking report:', err)
+      }
+      setExistingReport(null)
+      setSales({})
+      setNote('')
+      setMessage('')
+    } finally {
+      setCheckingReport(false)
+    }
+  }
 
   async function loadStock(rid: string) {
     try {
@@ -93,6 +150,13 @@ function SalesReportContent() {
       return
     }
 
+    // Block if existing report
+    if (existingReport) {
+      setMessage('⚠️ Un rapport existe déjà pour cette période. Modifiez les dates pour créer un nouveau rapport.')
+      setLoading(false)
+      return
+    }
+
     try {
       // Build items array
       const items = Object.entries(sales)
@@ -123,8 +187,9 @@ function SalesReportContent() {
       setTimeout(() => setMessage(''), 3000)
       setSales({})
       setNote('')
-      // Reload stock
+      // Reload stock and check for new report
       await loadStock(retailerId)
+      await checkExistingReport()
     } catch (err: any) {
       console.error('Sales report error:', err)
 
@@ -140,11 +205,63 @@ function SalesReportContent() {
         errorMsg = JSON.stringify(err)
       }
 
-      if (errorMsg.toLowerCase().includes('insufficient stock') || errorMsg.includes('Stock insuffisant')) {
+      // Check for duplicate key error
+      if (errorMsg.includes('duplicate key') || errorMsg.includes('sales_reports_retailer_id')) {
+        setMessage('⚠️ Un rapport existe déjà pour cette période. Modifiez les dates pour créer un nouveau rapport.')
+      } else if (errorMsg.toLowerCase().includes('insufficient stock') || errorMsg.includes('Stock insuffisant')) {
         setMessage(`Erreur: Stock insuffisant - vérifiez votre stock actuel`)
       } else {
         setMessage(`Erreur: ${errorMsg}`)
       }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleDeleteExisting() {
+    if (!existingReport) return
+
+    const confirm = window.confirm(
+      'Voulez-vous vraiment supprimer ce rapport de ventes ?\n\n' +
+      'ATTENTION: Cela annulera les mouvements de stock correspondants et le stock sera recalculé.'
+    )
+
+    if (!confirm) return
+
+    setLoading(true)
+    setMessage('')
+
+    try {
+      // Delete sales_report_items (cascade should handle this, but being explicit)
+      await supabase
+        .from('sales_report_items')
+        .delete()
+        .eq('report_id', existingReport.id)
+
+      // Delete stock_movements linked to this report
+      await supabase
+        .from('stock_movements')
+        .delete()
+        .eq('source_table', 'sales_reports')
+        .eq('source_id', existingReport.id)
+
+      // Delete the report
+      const { error } = await supabase
+        .from('sales_reports')
+        .delete()
+        .eq('id', existingReport.id)
+
+      if (error) throw error
+
+      setMessage('✓ Rapport supprimé avec succès - vous pouvez maintenant en créer un nouveau')
+      setTimeout(() => setMessage(''), 3000)
+      setExistingReport(null)
+      setSales({})
+      setNote('')
+      await loadStock(retailerId!)
+    } catch (err: any) {
+      console.error('Delete error:', err)
+      setMessage(`Erreur lors de la suppression: ${err.message || 'Erreur inconnue'}`)
     } finally {
       setLoading(false)
     }
@@ -187,6 +304,29 @@ function SalesReportContent() {
           <Link href="/retailer" className="text-blue-600 hover:underline">Déclaration (Audit)</Link>
         </nav>
 
+        {existingReport && (
+          <div className="mb-6 bg-yellow-50 border border-yellow-300 rounded p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="font-semibold text-yellow-800">⚠️ Rapport existant pour cette période</p>
+                <p className="text-sm text-yellow-700 mt-1">
+                  Créé le {new Date(existingReport.created_at).toLocaleString('fr-FR')}
+                </p>
+                <p className="text-sm text-yellow-700 mt-2">
+                  Les valeurs ci-dessous sont affichées en lecture seule.
+                </p>
+              </div>
+              <button
+                onClick={handleDeleteExisting}
+                disabled={loading}
+                className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:opacity-50"
+              >
+                Supprimer
+              </button>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -211,6 +351,10 @@ function SalesReportContent() {
             </div>
           </div>
 
+          {checkingReport && (
+            <p className="text-xs text-gray-600">Vérification rapport existant...</p>
+          )}
+
           <div>
             <label className="block text-sm font-medium mb-1">Note (optionnel)</label>
             <input
@@ -219,12 +363,15 @@ function SalesReportContent() {
               onChange={(e) => setNote(e.target.value)}
               placeholder="Ex: Semaine calme"
               className="w-full border px-3 py-2 rounded"
+              disabled={!!existingReport}
             />
           </div>
 
           <div>
             <h2 className="font-semibold mb-2">Produits vendus</h2>
-            <p className="text-xs text-gray-600 mb-2">Saisissez rapidement les quantités vendues</p>
+            <p className="text-xs text-gray-600 mb-2">
+              {existingReport ? 'Valeurs du rapport existant (lecture seule)' : 'Saisissez rapidement les quantités vendues'}
+            </p>
             {stocks.length === 0 && <p className="text-sm text-gray-600">Aucun produit en stock</p>}
             {stocks.map((s) => (
               <div key={s.product_id} className="flex items-center gap-4 mb-2">
@@ -235,27 +382,32 @@ function SalesReportContent() {
                 <input
                   type="number"
                   min="0"
-                  max={s.qty_on_hand}
+                  max={existingReport ? undefined : s.qty_on_hand}
                   placeholder="Qté vendue"
                   value={sales[s.product_id] ?? ''}
                   onChange={(e) =>
                     setSales({ ...sales, [s.product_id]: parseInt(e.target.value) || 0 })
                   }
                   className="w-24 border px-2 py-1 rounded text-sm"
+                  disabled={!!existingReport}
                 />
               </div>
             ))}
           </div>
 
           {message && (
-            <p className={`text-sm ${message.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>
+            <div className={`text-sm p-3 rounded ${
+              message.startsWith('✓') ? 'bg-green-50 text-green-700 border border-green-200' :
+              message.startsWith('⚠️') || message.startsWith('ℹ️') ? 'bg-yellow-50 text-yellow-700 border border-yellow-200' :
+              'bg-red-50 text-red-700 border border-red-200'
+            }`}>
               {message}
-            </p>
+            </div>
           )}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !!existingReport}
             className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
           >
             {loading ? (
@@ -263,6 +415,8 @@ function SalesReportContent() {
                 <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                 Enregistrement...
               </>
+            ) : existingReport ? (
+              'Rapport existant - Modifiez les dates ou supprimez'
             ) : (
               'Enregistrer les ventes'
             )}
