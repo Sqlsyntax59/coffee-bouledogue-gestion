@@ -17,7 +17,10 @@ export async function signIn(email: string, password: string) {
 
 export async function signOut() {
   const { error } = await supabase.auth.signOut()
-  if (error) throw error
+  // Auth session missing is not an error, user is already logged out
+  if (error && error.message !== 'Auth session missing!') {
+    throw error
+  }
 }
 
 export async function fetchMyProfile() {
