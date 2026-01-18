@@ -114,7 +114,7 @@ function SalesReportContent() {
         p_period_start: periodStart,
         p_period_end: periodEnd,
         p_note: note || null,
-        p_items: JSON.stringify(items),
+        p_items: items, // Pass as array, not stringified
       })
 
       if (error) throw error
