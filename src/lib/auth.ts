@@ -2,7 +2,10 @@ import { supabase } from './supabaseClient'
 
 export async function getSession() {
   const { data, error } = await supabase.auth.getSession()
-  if (error) throw error
+  // Auth session missing is not an error, just means user is not logged in
+  if (error && error.message !== 'Auth session missing!') {
+    throw error
+  }
   return data.session
 }
 
