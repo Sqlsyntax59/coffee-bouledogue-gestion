@@ -150,13 +150,6 @@ function SalesReportContent() {
       return
     }
 
-    // Block if existing report
-    if (existingReport) {
-      setMessage('⚠️ Un rapport existe déjà pour cette période. Modifiez les dates pour créer un nouveau rapport.')
-      setLoading(false)
-      return
-    }
-
     try {
       // Build items array
       const items = Object.entries(sales)
@@ -232,33 +225,50 @@ function SalesReportContent() {
     setMessage('')
 
     try {
+      console.log('Suppression rapport:', existingReport.id)
+
       // Delete sales_report_items (cascade should handle this, but being explicit)
-      await supabase
+      const { error: itemsError, count: itemsCount } = await supabase
         .from('sales_report_items')
         .delete()
         .eq('report_id', existingReport.id)
+        .select()
+
+      if (itemsError) throw itemsError
+      console.log(`${itemsCount || 0} items supprimés`)
 
       // Delete stock_movements linked to this report
-      await supabase
+      const { error: movementsError, count: movementsCount } = await supabase
         .from('stock_movements')
         .delete()
         .eq('source_table', 'sales_reports')
         .eq('source_id', existingReport.id)
+        .select()
+
+      if (movementsError) throw movementsError
+      console.log(`${movementsCount || 0} mouvements supprimés`)
 
       // Delete the report
-      const { error } = await supabase
+      const { error, count } = await supabase
         .from('sales_reports')
         .delete()
         .eq('id', existingReport.id)
+        .select()
 
       if (error) throw error
+      console.log(`${count || 0} rapport(s) supprimé(s)`)
 
-      setMessage('✓ Rapport supprimé avec succès - vous pouvez maintenant en créer un nouveau')
-      setTimeout(() => setMessage(''), 3000)
+      // Reset state immediately
       setExistingReport(null)
       setSales({})
       setNote('')
+
+      setMessage('✓ Rapport supprimé avec succès - vous pouvez maintenant saisir les nouvelles ventes')
+
       await loadStock(retailerId!)
+
+      // Re-check to ensure report is really gone
+      await checkExistingReport()
     } catch (err: any) {
       console.error('Delete error:', err)
       setMessage(`Erreur lors de la suppression: ${err.message || 'Erreur inconnue'}`)
@@ -407,7 +417,7 @@ function SalesReportContent() {
 
           <button
             type="submit"
-            disabled={loading || !!existingReport}
+            disabled={loading}
             className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
           >
             {loading ? (
@@ -415,8 +425,6 @@ function SalesReportContent() {
                 <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                 Enregistrement...
               </>
-            ) : existingReport ? (
-              'Rapport existant - Modifiez les dates ou supprimez'
             ) : (
               'Enregistrer les ventes'
             )}

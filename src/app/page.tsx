@@ -10,18 +10,25 @@ export default function HomePage() {
   useEffect(() => {
     async function redirect() {
       try {
+        console.log('Fetching profile...')
         const profile = await fetchMyProfile()
+        console.log('Profile:', profile)
+
         if (!profile) {
+          console.log('No profile found, redirecting to login')
           router.push('/login')
           return
         }
+
         if (profile.role === 'admin') {
+          console.log('Admin detected, redirecting to /supplier')
           router.push('/supplier')
         } else {
+          console.log('Retailer detected, redirecting to /retailer')
           router.push('/retailer')
         }
       } catch (err) {
-        console.error(err)
+        console.error('Error during redirect:', err)
         router.push('/login')
       }
     }

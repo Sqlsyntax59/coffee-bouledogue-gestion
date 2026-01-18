@@ -73,6 +73,42 @@ function ProductsContent() {
     else loadProducts()
   }
 
+  async function handleDelete(id: string, sku: string) {
+    if (!confirm(`Voulez-vous vraiment supprimer le produit "${sku}" ?\n\nCette action est irréversible et sera refusée si du stock existe.`)) {
+      return
+    }
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) {
+        setMessage('Erreur: Session expirée')
+        return
+      }
+
+      const response = await fetch('/api/admin/delete-product', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ id })
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        setMessage(`Erreur: ${result.error || 'Échec de la suppression'}`)
+        return
+      }
+
+      setMessage('✓ Produit supprimé avec succès')
+      setTimeout(() => setMessage(''), 3000)
+      loadProducts()
+    } catch (err: any) {
+      setMessage(`Erreur: ${err.message || 'Échec de la suppression'}`)
+    }
+  }
+
   async function handleLogout() {
     await signOut()
     router.push('/login')
@@ -102,10 +138,12 @@ function ProductsContent() {
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm">
+        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
           <Link href="/supplier" className="text-blue-600 hover:underline">Dashboard</Link>
+          <Link href="/supplier/retailers" className="text-blue-600 hover:underline">Retailers</Link>
           <Link href="/supplier/products" className="text-blue-600 font-semibold">Produits</Link>
           <Link href="/supplier/consignments" className="text-blue-600 hover:underline">Livraisons</Link>
+          <Link href="/supplier/stocks" className="text-blue-600 hover:underline">Stocks</Link>
           <Link href="/supplier/export" className="text-blue-600 hover:underline">Export CSV</Link>
         </nav>
 
@@ -159,12 +197,20 @@ function ProductsContent() {
                 <span className={p.is_active ? '' : 'line-through text-gray-400'}>
                   {p.sku} - {p.name}
                 </span>
-                <button
-                  onClick={() => toggleActive(p.id, p.is_active)}
-                  className="text-sm text-blue-600 hover:underline"
-                >
-                  {p.is_active ? 'Désactiver' : 'Activer'}
-                </button>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => toggleActive(p.id, p.is_active)}
+                    className="text-sm text-blue-600 hover:underline"
+                  >
+                    {p.is_active ? 'Désactiver' : 'Activer'}
+                  </button>
+                  <button
+                    onClick={() => handleDelete(p.id, p.sku)}
+                    className="text-sm text-red-600 hover:underline"
+                  >
+                    Supprimer
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

@@ -85,8 +85,9 @@ function StocksContent() {
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm">
+        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
           <Link href="/supplier" className="text-blue-600 hover:underline">Dashboard</Link>
+          <Link href="/supplier/retailers" className="text-blue-600 hover:underline">Retailers</Link>
           <Link href="/supplier/products" className="text-blue-600 hover:underline">Produits</Link>
           <Link href="/supplier/consignments" className="text-blue-600 hover:underline">Livraisons</Link>
           <Link href="/supplier/stocks" className="text-blue-600 font-semibold">Stocks</Link>
