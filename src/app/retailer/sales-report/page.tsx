@@ -127,10 +127,21 @@ function SalesReportContent() {
       await loadStock(retailerId)
     } catch (err: any) {
       console.error('Sales report error:', err)
-      const errorMsg = err?.message || err?.error_description || err?.hint || JSON.stringify(err)
 
-      if (errorMsg.includes('Insufficient stock')) {
-        setMessage(`Erreur: Stock insuffisant pour cette déclaration`)
+      // Extract error message from Supabase PostgrestError
+      let errorMsg = 'Erreur inconnue'
+      if (err?.message) {
+        errorMsg = err.message
+      } else if (err?.details) {
+        errorMsg = err.details
+      } else if (err?.hint) {
+        errorMsg = err.hint
+      } else {
+        errorMsg = JSON.stringify(err)
+      }
+
+      if (errorMsg.toLowerCase().includes('insufficient stock') || errorMsg.includes('Stock insuffisant')) {
+        setMessage(`Erreur: Stock insuffisant - vérifiez votre stock actuel`)
       } else {
         setMessage(`Erreur: ${errorMsg}`)
       }
