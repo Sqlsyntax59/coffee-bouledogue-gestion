@@ -126,11 +126,13 @@ function SalesReportContent() {
       // Reload stock
       await loadStock(retailerId)
     } catch (err: any) {
-      console.error(err)
-      if (err.message?.includes('Insufficient stock')) {
+      console.error('Sales report error:', err)
+      const errorMsg = err?.message || err?.error_description || err?.hint || JSON.stringify(err)
+
+      if (errorMsg.includes('Insufficient stock')) {
         setMessage(`Erreur: Stock insuffisant pour cette déclaration`)
       } else {
-        setMessage(`Erreur: ${err.message || 'Échec de l\'enregistrement'}`)
+        setMessage(`Erreur: ${errorMsg}`)
       }
     } finally {
       setLoading(false)
