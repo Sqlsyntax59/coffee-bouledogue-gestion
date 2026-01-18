@@ -19,6 +19,7 @@ function ConsignmentsContent() {
   const router = useRouter()
   const [retailers, setRetailers] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
+  const [consignments, setConsignments] = useState<any[]>([])
   const [retailerId, setRetailerId] = useState('')
   const [deliveredAt, setDeliveredAt] = useState('')
   const [note, setNote] = useState('')
@@ -26,22 +27,46 @@ function ConsignmentsContent() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
 
   useEffect(() => {
-    async function load() {
-      try {
-        const { data: r } = await supabase.from('retailers').select('*').order('name')
-        setRetailers(r || [])
-        const { data: p } = await supabase.from('products').select('*').eq('is_active', true).order('sku')
-        setProducts(p || [])
-      } catch (err) {
-        console.error(err)
-      } finally {
-        setLoadingData(false)
-      }
-    }
     load()
   }, [])
+
+  async function load() {
+    try {
+      const { data: r } = await supabase.from('retailers').select('*').order('name')
+      setRetailers(r || [])
+      const { data: p } = await supabase.from('products').select('*').eq('is_active', true).order('sku')
+      setProducts(p || [])
+      await loadConsignments()
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setLoadingData(false)
+    }
+  }
+
+  async function loadConsignments() {
+    const { data } = await supabase
+      .from('consignments')
+      .select(`
+        id,
+        retailer_id,
+        delivered_at,
+        note,
+        status,
+        posted_at,
+        cancelled_at,
+        cancel_reason,
+        retailers(name),
+        consignment_items(qty_delivered, products(sku, name))
+      `)
+      .order('delivered_at', { ascending: false })
+      .limit(20)
+
+    setConsignments(data || [])
+  }
 
   function addItem() {
     setItems([...items, { product_id: '', qty: 0 }])
@@ -89,17 +114,60 @@ function ConsignmentsContent() {
       const { error: iErr } = await supabase.from('consignment_items').insert(itemsData)
       if (iErr) throw iErr
 
-      setMessage('✓ Livraison créée avec succès')
-      setTimeout(() => setMessage(''), 3000)
+      setMessage('✓ Livraison créée (DRAFT - cliquer "Poster" pour valider le stock)')
+      setTimeout(() => setMessage(''), 5000)
       setRetailerId('')
       setDeliveredAt('')
       setNote('')
       setItems([])
+      await loadConsignments()
     } catch (err: any) {
       console.error(err)
       setMessage(`Erreur: ${err.message || 'Échec de la création'}`)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handlePost(consignmentId: string) {
+    setActionLoading(consignmentId)
+    setMessage('')
+    try {
+      const { error } = await supabase.rpc('post_consignment', {
+        p_consignment_id: consignmentId
+      })
+      if (error) throw error
+      setMessage('✓ Consignation postée - le stock est maintenant visible chez le retailer')
+      setTimeout(() => setMessage(''), 3000)
+      await loadConsignments()
+    } catch (err: any) {
+      console.error(err)
+      setMessage(`Erreur: ${err.message || 'Échec du post'}`)
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  async function handleCancel(consignmentId: string) {
+    const reason = prompt('Raison de l\'annulation :')
+    if (!reason) return
+
+    setActionLoading(consignmentId)
+    setMessage('')
+    try {
+      const { error } = await supabase.rpc('cancel_consignment', {
+        p_consignment_id: consignmentId,
+        p_reason: reason
+      })
+      if (error) throw error
+      setMessage('✓ Consignation annulée')
+      setTimeout(() => setMessage(''), 3000)
+      await loadConsignments()
+    } catch (err: any) {
+      console.error(err)
+      setMessage(`Erreur: ${err.message || 'Échec de l\'annulation'}`)
+    } finally {
+      setActionLoading(null)
     }
   }
 
@@ -121,7 +189,7 @@ function ConsignmentsContent() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-4xl mx-auto bg-white p-6 rounded shadow">
+      <div className="max-w-6xl mx-auto bg-white p-6 rounded shadow">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Livraisons</h1>
           <button
@@ -136,10 +204,12 @@ function ConsignmentsContent() {
           <Link href="/supplier" className="text-blue-600 hover:underline">Dashboard</Link>
           <Link href="/supplier/products" className="text-blue-600 hover:underline">Produits</Link>
           <Link href="/supplier/consignments" className="text-blue-600 font-semibold">Livraisons</Link>
+          <Link href="/supplier/stocks" className="text-blue-600 hover:underline">Stocks</Link>
           <Link href="/supplier/export" className="text-blue-600 hover:underline">Export CSV</Link>
         </nav>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Form Create */}
+        <form onSubmit={handleSubmit} className="space-y-4 mb-8 pb-8 border-b">
           <h2 className="font-semibold">Nouvelle Livraison</h2>
 
           <div>
@@ -237,10 +307,108 @@ function ConsignmentsContent() {
                 Création...
               </>
             ) : (
-              'Créer la livraison'
+              'Créer la livraison (DRAFT)'
             )}
           </button>
         </form>
+
+        {/* List Consignments */}
+        <div>
+          <h2 className="font-semibold text-lg mb-4">Livraisons récentes</h2>
+
+          {consignments.length === 0 && (
+            <p className="text-sm text-gray-600">Aucune livraison</p>
+          )}
+
+          {consignments.map((c) => (
+            <div key={c.id} className="border rounded p-4 mb-4">
+              <div className="flex justify-between items-start mb-2">
+                <div>
+                  <p className="font-semibold">{(c.retailers as any)?.name}</p>
+                  <p className="text-sm text-gray-600">
+                    Livraison: {new Date(c.delivered_at).toLocaleDateString('fr-FR')}
+                  </p>
+                  {c.note && <p className="text-sm text-gray-600">Note: {c.note}</p>}
+                </div>
+                <div className="text-right">
+                  <span className={`inline-block px-3 py-1 rounded text-xs font-semibold ${
+                    c.status === 'DRAFT' ? 'bg-yellow-100 text-yellow-800' :
+                    c.status === 'POSTED' ? 'bg-green-100 text-green-800' :
+                    'bg-gray-100 text-gray-800'
+                  }`}>
+                    {c.status}
+                  </span>
+                  {c.status === 'POSTED' && c.posted_at && (
+                    <p className="text-xs text-gray-600 mt-1">
+                      Posté: {new Date(c.posted_at).toLocaleString('fr-FR')}
+                    </p>
+                  )}
+                  {c.status === 'CANCELLED' && c.cancelled_at && (
+                    <p className="text-xs text-gray-600 mt-1">
+                      Annulé: {new Date(c.cancelled_at).toLocaleString('fr-FR')}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mb-3">
+                <p className="text-sm font-medium mb-1">Produits:</p>
+                <ul className="text-sm">
+                  {(c.consignment_items as any[]).map((item: any, idx: number) => (
+                    <li key={idx} className="text-gray-700">
+                      • {item.products.sku} - {item.products.name} × {item.qty_delivered}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {c.cancel_reason && (
+                <div className="bg-red-50 border border-red-200 rounded p-2 mb-3">
+                  <p className="text-sm text-red-800">
+                    <strong>Raison annulation:</strong> {c.cancel_reason}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                {c.status === 'DRAFT' && (
+                  <>
+                    <button
+                      onClick={() => handlePost(c.id)}
+                      disabled={actionLoading === c.id}
+                      className="px-4 py-2 bg-green-600 text-white text-sm rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                    >
+                      {actionLoading === c.id ? (
+                        <>
+                          <div className="inline-block animate-spin rounded-full h-3 w-3 border-b-2 border-white mr-2"></div>
+                          Posting...
+                        </>
+                      ) : (
+                        '✓ Poster (valider le stock)'
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleCancel(c.id)}
+                      disabled={actionLoading === c.id}
+                      className="px-4 py-2 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:opacity-50"
+                    >
+                      ✕ Annuler
+                    </button>
+                  </>
+                )}
+                {c.status === 'POSTED' && (
+                  <button
+                    onClick={() => handleCancel(c.id)}
+                    disabled={actionLoading === c.id}
+                    className="px-4 py-2 bg-orange-600 text-white text-sm rounded hover:bg-orange-700 disabled:opacity-50"
+                  >
+                    ⎌ Annuler (reversal)
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )
