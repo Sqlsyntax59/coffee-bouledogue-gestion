@@ -1,0 +1,177 @@
+# Project Status — Depot Supervision MVP
+
+**Date**: 2026-01-18
+**Version**: 1.0.0
+**Build**: ✅ PASSING
+**Tests RLS**: ✅ 11/11 PASSING
+
+---
+
+## 🎯 MVP Completion: 95%
+
+Le MVP est **fonctionnel et déployable** avec quelques améliorations possibles (voir section Next Steps).
+
+---
+
+## 📊 Feature Status
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| **Authentication** | ✅ Complete | Login email/password, role-based redirect |
+| **Supplier Dashboard** | ✅ Complete | Vue retailers + stock temps réel + alertes |
+| **Supplier - Products** | ✅ Complete | CRUD + active/inactive + suppression protégée |
+| **Supplier - Retailers** | ✅ Complete | CRUD + création accès login + toggle active/inactive |
+| **Supplier - Consignments** | ✅ Complete | Création livraisons + workflow DRAFT/POSTED/CANCELLED |
+| **Supplier - Stocks** | ✅ Complete | Vue par retailer + détail ledger movements |
+| **Supplier - Export CSV** | ✅ Complete | Export période par retailer via RPC `ledger_statement_lines` |
+| **Retailer Dashboard** | ✅ Complete | Vue stock restant + liens rapides |
+| **Retailer - Sales Report** | ✅ Complete | Déclaration mensuelle + validation anti-negative stock |
+| **Retailer - Stock** | ✅ Complete | Vue stock actuel (lecture seule) |
+| **Retailer - Ledger** | ✅ Complete | Historique mouvements (lecture seule) |
+| **Retailer - Adjustments** | ✅ Complete | Ajustements manuels stock (si autorisé) |
+| **RLS Policies** | ✅ Complete | Isolation supplier/retailer testée (11/11 tests pass) |
+| **Ledger System** | ✅ Complete | Single source of truth via stock_movements |
+| **Anti-Negative Stock** | ✅ Complete | Validé dans RPC create_sales_report + create_adjustment |
+| **Logo/Branding** | ✅ Complete | Watermark global + logo agrandi page login |
+
+---
+
+## 🔧 Technical Health
+
+| Component | Status | Details |
+|-----------|--------|---------|
+| **Build** | ✅ Pass | `npm run build` — 0 errors, 0 warnings |
+| **TypeScript** | ✅ Pass | All types valid |
+| **Migrations** | ✅ Complete | 10 migrations appliquées et testées |
+| **Seed Data** | ✅ Available | `npm run seed` fonctionne |
+| **RLS Tests** | ✅ Pass | `npm run test:rls` — 11/11 tests |
+| **Supabase Security** | ✅ Clean | Aucune alerte security advisor |
+| **Dependencies** | ✅ Up to date | Next.js 15.5.9, Supabase 2.90.1 |
+
+---
+
+## 📦 Database Status
+
+### Tables (Production)
+| Table | Purpose | RLS | Status |
+|-------|---------|-----|--------|
+| `profiles` | User roles + retailer mapping | ✅ | Active |
+| `retailers` | Buralistes | ✅ | Active |
+| `products` | Produits CBD | ✅ | Active |
+| `consignments` | Livraisons supplier → retailer | ✅ | Active |
+| `consignment_items` | Lignes livraisons | ✅ | Active |
+| `stock_movements` | Ledger (single source of truth) | ✅ | Active |
+| `sales_reports` | Déclarations mensuelles retailer | ✅ | Active |
+| `sales_report_items` | Lignes déclarations | ✅ | Active |
+
+### Tables (Legacy/Audit)
+| Table | Status | Notes |
+|-------|--------|-------|
+| `stock_declarations` | ⚠️ DEPRECATED | Remplacée par sales_reports + ledger |
+| `stock_declaration_items` | ⚠️ DEPRECATED | Remplacée par sales_report_items |
+
+### RPC Functions (SECURITY DEFINER)
+| Function | Auth | Status |
+|----------|------|--------|
+| `is_supplier()` | All | ✅ Active |
+| `my_retailer_id()` | All | ✅ Active |
+| `post_consignment(uuid)` | Admin only | ✅ Active |
+| `cancel_consignment(uuid, text)` | Admin only | ✅ Active |
+| `create_sales_report(...)` | Admin/Retailer(own) | ✅ Active |
+| `create_adjustment(...)` | Admin/Retailer(own) | ✅ Active |
+| `ledger_statement_lines(uuid, text)` | Admin/Retailer(own) | ✅ Active |
+
+---
+
+## 🔒 Security Status
+
+| Item | Status | Details |
+|------|--------|---------|
+| **RLS Enabled** | ✅ | Toutes tables publiques |
+| **SECURITY DEFINER Functions** | ✅ | search_path=public fixé (migration 0010) |
+| **Service Role Protection** | ✅ | Utilisé uniquement côté serveur (API routes) |
+| **Authorization Bearer Token** | ✅ | API admin/create-retailer, update-retailer, delete-product |
+| **Anti-Negative Stock** | ✅ | Validation RPC |
+| **Ledger Immutability** | ✅ | Pas d'UPDATE/DELETE direct sur stock_movements |
+| **Data Isolation** | ✅ | Retailer ne voit que ses données (testé) |
+
+---
+
+## 🐛 Known Issues
+
+| Issue | Severity | Status | Notes |
+|-------|----------|--------|-------|
+| — | — | — | Aucun bug critique connu |
+
+---
+
+## ⚠️ Warnings / Technical Debt
+
+| Item | Priority | Impact |
+|------|----------|--------|
+| Tables legacy `stock_declarations*` | Low | Peuvent être supprimées après migration data complète |
+| Scripts multiples de migration manuelle | Low | Utiles pour debug, mais pourraient être archivés |
+| Pas de tests E2E automatisés | Medium | Tests manuels uniquement pour l'instant |
+| Pas de CI/CD | Low | Déploiement manuel |
+
+---
+
+## 📈 Performance
+
+| Metric | Value | Target | Status |
+|--------|-------|--------|--------|
+| Build time | ~5.3s | <10s | ✅ |
+| Page load (First JS) | ~102-159kB | <200kB | ✅ |
+| Supabase queries | Optimized indexes | — | ✅ |
+
+---
+
+## 🚀 Deployment Readiness
+
+| Requirement | Status |
+|-------------|--------|
+| Production build works | ✅ |
+| Environment variables documented | ✅ (.env.example) |
+| Database migrations ready | ✅ (10 migrations) |
+| RLS policies tested | ✅ |
+| User documentation | ⚠️ Minimal (PRD only) |
+| Admin onboarding guide | ⚠️ Missing |
+| Retailer onboarding guide | ⚠️ Missing |
+
+**Verdict**: ✅ **READY FOR BETA DEPLOYMENT**
+
+---
+
+## 📝 Documentation Status
+
+| Document | Status | Completeness |
+|----------|--------|--------------|
+| PRD.md | ✅ | 100% (à jour) |
+| RLS.md | ✅ | 100% (ledger system) |
+| STATUS.md | ✅ | 100% (ce fichier) |
+| CHANGELOG.md | ✅ | 100% |
+| NEXT_STEP.md | ✅ | 100% |
+| PRP.md | ✅ | 100% |
+| ARCHITECTURE.md | ⚠️ | À créer |
+| User Guide | ❌ | Missing |
+| Admin Guide | ❌ | Missing |
+
+---
+
+## 🎓 Learning / Insights
+
+### Ce qui fonctionne bien
+- Système Ledger (single source of truth) : robuste et testable
+- RLS Supabase : isolation parfaite supplier/retailer
+- Next.js 15 App Router : performant et type-safe
+- Workflow consignments (DRAFT/POSTED/CANCELLED) : clair et auditable
+
+### Ce qui pourrait être amélioré
+- Interface retailer : encore plus simplifiée (mobile-first)
+- Notifications : alertes email pour déclarations manquantes
+- Export CSV : prévisualisation avant téléchargement
+- Tests E2E : automatiser les parcours utilisateurs
+
+---
+
+**Last updated**: 2026-01-18 by Claude Code (Release Lead)

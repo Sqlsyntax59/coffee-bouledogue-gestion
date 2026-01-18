@@ -1,0 +1,170 @@
+# Changelog — Depot Supervision MVP
+
+Toutes les modifications notables du projet sont documentées dans ce fichier.
+
+Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
+
+---
+
+## [1.0.0] - 2026-01-18
+
+### Added
+- **Gestion complète des retailers** (admin)
+  - Page `/supplier/retailers` avec liste, création, édition
+  - Création de retailer avec option d'accès login (email + mot de passe)
+  - Affichage unique des credentials après création (copy to clipboard)
+  - Toggle active/inactive via badge cliquable
+  - API routes admin : `POST /api/admin/create-retailer`, `PATCH /api/admin/update-retailer`
+  - Authentification Bearer token pour sécuriser les API admin
+
+- **Suppression de produits avec protection des données**
+  - Bouton "Supprimer" sur page `/supplier/products`
+  - API route : `DELETE /api/admin/delete-product`
+  - Vérifications avant suppression :
+    - Bloque si produit utilisé dans consignments (historique)
+    - Bloque si produit utilisé dans sales_reports
+    - Bloque si produit a du stock restant (stock_movements)
+  - Messages d'erreur explicites pour chaque cas
+
+- **Branding et UI**
+  - Logo watermark global (boule.png) sur toutes les pages (opacity 0.06)
+  - Logo agrandi x4 sur page login (320x320px)
+  - Component `Modal.tsx` réutilisable avec backdrop et gestion ESC/click-outside
+
+- **Sécurité et RLS**
+  - Migration 0009 : RLS DELETE policies pour `sales_reports`, `sales_report_items`, `stock_movements`
+    - Permet aux retailers de supprimer leurs propres rapports
+    - Cascade delete vers items et mouvements de stock
+  - Migration 0010 : Fix Supabase security warnings
+    - Ajout `SET search_path = public` aux fonctions SECURITY DEFINER
+    - Fonctions concernées : `is_supplier()`, `my_retailer_id()`, `ledger_statement_lines()`
+
+- **Navigation**
+  - Lien "Retailers" ajouté dans toutes les pages supplier
+
+### Changed
+- **Documentation**
+  - RLS.md mis à jour pour refléter le système ledger (v2.0)
+  - Ajout de STATUS.md avec état complet du projet
+  - Ajout de CHANGELOG.md (ce fichier)
+  - Ajout de NEXT_STEP.md avec actions prioritaires
+  - Ajout de PRP.md (Product Release Plan)
+
+### Fixed
+- API admin authentication : passage de cookies à Authorization Bearer token
+- Nom de colonnes dans API delete-product : `qty_delta` au lieu de `quantity`
+- Table ledger : `stock_movements` au lieu de `stock_ledger` (qui n'existe pas)
+
+---
+
+## [0.9.0] - 2026-01-17
+
+### Added
+- **Sales Report avec détection et suppression**
+  - Détection des rapports existants pour une période (UNIQUE constraint)
+  - Bouton de suppression avec confirmation
+  - Mode lecture seule si rapport existe déjà
+  - Modal de confirmation avant suppression
+
+- **Dashboard Supplier amélioré**
+  - Affichage stock temps réel par retailer
+  - Liens rapides vers détail stock de chaque retailer
+  - Période des déclarations affichée clairement
+
+- **Workflow Consignments**
+  - Boutons "Poster" et "Annuler" pour les consignments
+  - Liste avec statuts visuels (DRAFT/POSTED/CANCELLED)
+  - Appel RPC `post_consignment()` et `cancel_consignment()`
+
+### Fixed
+- Gestion propre de `AuthSessionMissingError` (pas d'exception si déjà déconnecté)
+- Passage items sales_report en JSONB direct (pas stringifié)
+- Label page déclaration : "Stock à déclarer" plus clair
+
+---
+
+## [0.8.0] - 2026-01-16
+
+### Added
+- **Système Ledger complet** (migration 0006, 0007, 0008)
+  - Table `stock_movements` : single source of truth pour le stock
+  - Movement types : CONSIGNMENT_POSTED, SALE, ADJUSTMENT, CONSIGNMENT_CANCELLED
+  - Table `sales_reports` + `sales_report_items` : remplace stock_declarations
+  - View `vw_current_stock` : agrégation temps réel du stock
+  - Workflow consignments : DRAFT → POSTED → CANCELLED
+
+- **RPC Functions sécurisées** (SECURITY DEFINER)
+  - `post_consignment(consignment_id)` : valide et crée mouvements stock
+  - `cancel_consignment(consignment_id, reason)` : annule avec reversal
+  - `create_sales_report(...)` : crée rapport + items + mouvements atomiquement
+  - `create_adjustment(...)` : ajustements manuels stock
+  - `ledger_statement_lines(retailer_id, period)` : export CSV par période
+
+- **RLS pour Ledger**
+  - Policies SELECT pour stock_movements (supplier : all, retailer : own)
+  - Policies pour sales_reports et sales_report_items
+  - INSERT via RPC uniquement (immutabilité ledger)
+
+- **Anti-Negative Stock**
+  - Validation dans `create_sales_report()` : refuse si stock insuffisant
+  - Validation dans `create_adjustment()` : refuse si résultat négatif
+
+- **Tests RLS complets**
+  - Script `scripts/rls-tests.ts` : 11 tests automatisés
+  - Tests isolation retailer, RPC authorization, ledger integrity
+  - Tests anti-negative stock
+
+### Changed
+- `stock_declarations` devient LEGACY (conservée pour audit uniquement)
+- Architecture complète autour du ledger (single source of truth)
+
+### Fixed
+- Build errors : exclude scripts from tsconfig
+- Type assertions dans consignments page
+- Ambiguïté RPC (migration 0008) : fix search_path
+
+---
+
+## [0.7.0] - 2026-01-15
+
+### Added
+- **MVP backend Supabase complet**
+  - Tables : profiles, retailers, products, consignments, consignment_items, stock_declarations
+  - RLS policies initiales (migrations 0001, 0002, 0003)
+  - Fonctions helper : `is_supplier()`, `my_retailer_id()`
+
+- **Frontend Next.js 15**
+  - Pages supplier : dashboard, products, consignments, stocks, export
+  - Pages retailer : dashboard, sales-report, stock, ledger, adjustments
+  - AuthGuard component : protection routes par rôle
+  - Login/logout avec Supabase Auth
+
+### Fixed
+- RLS volatile functions (migration 0004) : ajout STABLE où nécessaire
+- RPC security (migration 0005) : renforcement des checks
+
+---
+
+## [0.6.0] - Initial Commit
+
+### Added
+- Structure projet Next.js + Supabase
+- Configuration TypeScript + Tailwind
+- Environment variables (.env.local)
+- PRD initial (docs/PRD.md)
+- Scripts seed et tests
+
+---
+
+## Types de changements
+
+- **Added** : nouvelles fonctionnalités
+- **Changed** : modifications de fonctionnalités existantes
+- **Deprecated** : fonctionnalités bientôt supprimées
+- **Removed** : fonctionnalités supprimées
+- **Fixed** : corrections de bugs
+- **Security** : corrections de vulnérabilités
+
+---
+
+**Maintenu par** : Claude Code (Release Lead)
