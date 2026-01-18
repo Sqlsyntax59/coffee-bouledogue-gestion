@@ -2,6 +2,7 @@
 
 import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
