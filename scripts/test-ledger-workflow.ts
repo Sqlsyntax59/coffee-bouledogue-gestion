@@ -257,14 +257,37 @@ async function step10_TestRLS() {
 
   await loginAs('retailerB@test.local')
 
-  const { data: stock } = await client
-    .from('vw_current_stock')
-    .select('retailer_id, qty_on_hand')
+  // Test 1: Try to read stock_movements of Retailer A (should be blocked by RLS)
+  const { data: movements } = await client
+    .from('stock_movements')
+    .select('id, retailer_id')
     .eq('retailer_id', retailerAId)
 
-  // Should be empty due to RLS (retailerB cannot see retailerA stock)
-  console.log(`   Retailer B trying to see Retailer A stock...`)
-  console.log(`   Result: ${stock?.length === 0 ? '✅ Access denied (RLS OK)' : '❌ RLS FAILED'}`)
+  console.log(`   Retailer B trying to see Retailer A movements...`)
+  console.log(`   Result: ${movements?.length === 0 ? '✅ Access denied (RLS OK)' : '❌ RLS FAILED - saw ' + movements?.length + ' movements'}`)
+
+  // Test 2: Try to create sales report for Retailer A (should fail)
+  try {
+    const { error } = await client.rpc('create_sales_report', {
+      p_retailer_id: retailerAId,
+      p_period_start: '2026-01-01',
+      p_period_end: '2026-01-07',
+      p_note: 'Test RLS hack',
+      p_items: [{ product_id: productFlowerId, qty_sold: 10 }]
+    })
+
+    if (error) {
+      if (error.message.includes('Access denied') || error.message.includes('cannot create sales report')) {
+        console.log(`   ✅ RPC blocked correctly: "Access denied"`)
+      } else {
+        console.log(`   ⚠️  Different error: ${error.message}`)
+      }
+    } else {
+      console.log(`   ❌ RLS FAILED: Retailer B created report for Retailer A`)
+    }
+  } catch (err: any) {
+    console.log(`   ✅ RPC blocked correctly: "${err.message.substring(0, 50)}..."`)
+  }
 }
 
 async function step11_TestNegativeStock() {
@@ -272,20 +295,41 @@ async function step11_TestNegativeStock() {
 
   await loginAs(RETAILER_A_EMAIL)
 
-  try {
-    await client.rpc('create_adjustment', {
-      p_retailer_id: retailerAId,
-      p_product_id: productFlowerId,
-      p_qty_delta: -1000, // More than current stock
-      p_reason: 'Test negative stock'
-    })
-    console.log(`   ❌ FAILED: Should have raised exception`)
-  } catch (err: any) {
-    if (err.message.includes('negative stock') || err.message.includes('Adjustment would result')) {
-      console.log(`   ✅ Exception raised correctly: "${err.message.substring(0, 80)}..."`)
+  // Test 1: Try to adjust with delta that would cause negative stock
+  const { data: adjustmentId, error: adjError } = await client.rpc('create_adjustment', {
+    p_retailer_id: retailerAId,
+    p_product_id: productFlowerId,
+    p_qty_delta: -1000, // More than current stock (55)
+    p_reason: 'Test negative stock'
+  })
+
+  if (adjError) {
+    if (adjError.message.includes('negative stock') || adjError.message.includes('Adjustment would result')) {
+      console.log(`   ✅ Adjustment blocked: "${adjError.message.substring(0, 60)}..."`)
     } else {
-      console.log(`   ⚠️  Unexpected error: ${err.message}`)
+      console.log(`   ⚠️  Unexpected error: ${adjError.message}`)
     }
+  } else {
+    console.log(`   ❌ FAILED: Adjustment should have been blocked (created ID: ${adjustmentId})`)
+  }
+
+  // Test 2: Try to sell more than available stock
+  const { data: salesId, error: salesError } = await client.rpc('create_sales_report', {
+    p_retailer_id: retailerAId,
+    p_period_start: '2026-01-15',
+    p_period_end: '2026-01-22',
+    p_note: 'Test overselling',
+    p_items: [{ product_id: productFlowerId, qty_sold: 1000 }] // More than stock (55)
+  })
+
+  if (salesError) {
+    if (salesError.message.includes('Insufficient stock')) {
+      console.log(`   ✅ Sales blocked: "Insufficient stock"`)
+    } else {
+      console.log(`   ⚠️  Unexpected error: ${salesError.message}`)
+    }
+  } else {
+    console.log(`   ❌ FAILED: Sales should have been blocked (created ID: ${salesId})`)
   }
 }
 
