@@ -53,7 +53,7 @@ function ConsignmentsContent() {
 
   function updateItem(idx: number, field: 'product_id' | 'qty', value: any) {
     const updated = [...items]
-    updated[idx][field] = value
+    ;(updated[idx] as any)[field] = value
     setItems(updated)
   }
 
