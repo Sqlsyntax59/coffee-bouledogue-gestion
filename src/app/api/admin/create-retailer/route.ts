@@ -117,14 +117,26 @@ export async function POST(request: NextRequest) {
 
     // 6. Créer l'accès si demandé
     if (createAccess && access) {
+      console.log('[DEBUG] Creating Auth user for email:', access.email)
+
       // Créer l'utilisateur Supabase Auth
       const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
         email: access.email,
         password: access.password,
-        email_confirm: true
+        email_confirm: true,
+        user_metadata: {
+          role: 'retailer',
+          created_via_admin: true
+        }
       })
 
       if (authError) {
+        console.error('[ERROR] Auth user creation failed:', {
+          message: authError.message,
+          status: authError.status,
+          name: authError.name
+        })
+
         // Rollback: supprimer le retailer
         await adminClient.from('retailers').delete().eq('id', newRetailer.id)
 
@@ -135,13 +147,13 @@ export async function POST(request: NextRequest) {
           )
         }
 
-        console.error('Auth user creation error:', authError)
         return NextResponse.json(
-          { error: 'Erreur lors de la création du compte utilisateur' },
+          { error: `Erreur création compte: ${authError.message}` },
           { status: 500 }
         )
       }
 
+      console.log('[DEBUG] Auth user created successfully:', authData.user.id)
       authUserId = authData.user.id
       userEmail = authData.user.email!
 
