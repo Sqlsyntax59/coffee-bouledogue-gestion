@@ -178,7 +178,7 @@ function RetailerContent() {
           </div>
 
           <div>
-            <h2 className="font-semibold mb-2">Produits livrés</h2>
+            <h2 className="font-semibold mb-2">Stock à déclarer (audit mensuel)</h2>
             {products.length === 0 && <p className="text-sm text-gray-600">Aucun produit trouvé</p>}
             {products.map((p) => (
               <div key={p.id} className="flex items-center gap-4 mb-2">
@@ -186,7 +186,7 @@ function RetailerContent() {
                 <input
                   type="number"
                   min="0"
-                  placeholder="Quantité"
+                  placeholder="Qté en stock"
                   value={quantities[p.id] ?? ''}
                   onChange={(e) =>
                     setQuantities({ ...quantities, [p.id]: parseInt(e.target.value) || 0 })
