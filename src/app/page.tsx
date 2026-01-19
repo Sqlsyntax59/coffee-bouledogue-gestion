@@ -24,8 +24,8 @@ export default function HomePage() {
           console.log('Admin detected, redirecting to /supplier')
           router.push('/supplier')
         } else {
-          console.log('Retailer detected, redirecting to /retailer')
-          router.push('/retailer')
+          console.log('Retailer detected, redirecting to /retailer/stock')
+          router.push('/retailer/stock')
         }
       } catch (err) {
         console.error('Error during redirect:', err)
