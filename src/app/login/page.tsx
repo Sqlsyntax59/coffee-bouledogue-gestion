@@ -17,8 +17,19 @@ function LoginForm() {
   const [isRecovery, setIsRecovery] = useState(false)
 
   useEffect(() => {
+    // Vérifier si c'est un lien de recovery (paramètre URL)
     const type = searchParams.get('type')
     if (type === 'recovery') {
+      setIsRecovery(true)
+      return
+    }
+
+    // Vérifier si c'est un token de recovery Supabase (hash fragment)
+    const hashParams = new URLSearchParams(window.location.hash.substring(1))
+    const accessToken = hashParams.get('access_token')
+    const tokenType = hashParams.get('type')
+
+    if (accessToken && tokenType === 'recovery') {
       setIsRecovery(true)
     }
   }, [searchParams])
