@@ -33,8 +33,6 @@ function RetailersContent() {
   const [isActive, setIsActive] = useState(true)
   const [createAccess, setCreateAccess] = useState(true)
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -66,7 +64,6 @@ function RetailersContent() {
     setIsActive(true)
     setCreateAccess(true)
     setEmail('')
-    setPassword('')
     setError('')
     setShowCreateModal(true)
   }
@@ -78,15 +75,6 @@ function RetailersContent() {
     setPhone(retailer.phone || '')
     setError('')
     setShowEditModal(true)
-  }
-
-  function generatePassword() {
-    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%'
-    let pwd = ''
-    for (let i = 0; i < 12; i++) {
-      pwd += chars[Math.floor(Math.random() * chars.length)]
-    }
-    setPassword(pwd)
   }
 
   function copyToClipboard(text: string) {
@@ -121,7 +109,7 @@ function RetailersContent() {
             is_active: isActive
           },
           createAccess,
-          access: createAccess ? { email, password } : undefined
+          access: createAccess ? { email } : undefined
         })
       })
 
@@ -389,37 +377,9 @@ function RetailersContent() {
                     required={createAccess}
                     className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-1.5 text-gray-700">
-                    Mot de passe temporaire <span className="text-red-600">*</span>
-                  </label>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required={createAccess}
-                        className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                      >
-                        {showPassword ? '👁️' : '👁️‍🗨️'}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={generatePassword}
-                      className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 whitespace-nowrap"
-                    >
-                      Générer
-                    </button>
-                  </div>
+                  <p className="text-xs text-gray-600 mt-1.5">
+                    📧 Un email d'invitation sera envoyé à cette adresse
+                  </p>
                 </div>
               </div>
             )}
@@ -546,37 +506,28 @@ function RetailersContent() {
                   <strong>Email :</strong> {successData.access.email}
                 </p>
                 <p className="text-sm text-green-800 mb-3">
-                  <strong>Mot de passe :</strong> <code className="bg-white px-2 py-1 rounded">{successData.access.password}</code>
+                  📧 <strong>Un email d'invitation a été envoyé</strong>
                 </p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => copyToClipboard(successData.access.email)}
-                    className="text-xs px-3 py-1 bg-white border border-green-300 text-green-700 rounded hover:bg-green-50"
-                  >
-                    Copier email
-                  </button>
-                  <button
-                    onClick={() => copyToClipboard(successData.access.password)}
-                    className="text-xs px-3 py-1 bg-white border border-green-300 text-green-700 rounded hover:bg-green-50"
-                  >
-                    Copier mot de passe
-                  </button>
-                  <button
-                    onClick={() => copyToClipboard(`Email: ${successData.access.email}\nMot de passe: ${successData.access.password}`)}
-                    className="text-xs px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700"
-                  >
-                    Copier tout
-                  </button>
-                </div>
+                <button
+                  onClick={() => copyToClipboard(successData.access.email)}
+                  className="text-xs px-3 py-1 bg-white border border-green-300 text-green-700 rounded hover:bg-green-50"
+                >
+                  Copier email
+                </button>
               </>
             )}
           </div>
 
           {successData?.access && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-              <p className="text-sm text-yellow-800">
-                ⚠️ <strong>Important :</strong> Copiez ces identifiants maintenant, ils ne seront plus affichés.
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-sm text-blue-800">
+                ℹ️ <strong>Prochaines étapes :</strong>
               </p>
+              <ul className="text-sm text-blue-800 mt-2 space-y-1 list-disc list-inside">
+                <li>Le retailer recevra un email avec un lien d'invitation</li>
+                <li>Il pourra définir son mot de passe via ce lien</li>
+                <li>Il pourra ensuite se connecter à l'application</li>
+              </ul>
             </div>
           )}
 

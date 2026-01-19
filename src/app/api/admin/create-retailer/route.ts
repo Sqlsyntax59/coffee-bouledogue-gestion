@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     let accessToken: string | null = null
 
     if (authHeader && authHeader.startsWith('Bearer ')) {
-      accessToken = authHeader.substring(7) // Retirer "Bearer "
+      accessToken = authHeader.substring(7)
     }
 
     if (!accessToken) {
@@ -74,7 +74,6 @@ export async function POST(request: NextRequest) {
       createAccess: boolean
       access?: {
         email: string
-        password: string
       }
     } = body
 
@@ -85,9 +84,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (createAccess && (!access?.email || !access?.password)) {
+    if (createAccess && !access?.email) {
       return NextResponse.json(
-        { error: 'Email et mot de passe requis pour créer un accès' },
+        { error: 'Email requis pour créer un accès' },
         { status: 400 }
       )
     }
@@ -117,24 +116,26 @@ export async function POST(request: NextRequest) {
 
     // 6. Créer l'accès si demandé
     if (createAccess && access) {
-      console.log('[DEBUG] Creating Auth user for email:', access.email)
+      console.log('[DEBUG] Inviting user with email:', access.email)
 
-      // Créer l'utilisateur Supabase Auth
-      const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-        email: access.email,
-        password: access.password,
-        email_confirm: true,
-        user_metadata: {
-          role: 'retailer',
-          created_via_admin: true
+      // Inviter l'utilisateur via Supabase Auth
+      const { data: authData, error: authError } = await adminClient.auth.admin.inviteUserByEmail(
+        access.email,
+        {
+          data: {
+            role: 'retailer',
+            retailer_id: newRetailer.id,
+            created_via_admin: true
+          },
+          redirectTo: `${process.env.NEXT_PUBLIC_APP_URL || supabaseUrl}/auth/callback`
         }
-      })
+      )
 
       if (authError) {
-        console.error('[ERROR] Auth user creation failed:', {
+        console.error('[ERROR] User invitation failed:', {
           message: authError.message,
           status: authError.status,
-          name: authError.name
+          email: access.email
         })
 
         // Rollback: supprimer le retailer
@@ -148,12 +149,12 @@ export async function POST(request: NextRequest) {
         }
 
         return NextResponse.json(
-          { error: `Erreur création compte: ${authError.message}` },
+          { error: `Erreur invitation: ${authError.message}` },
           { status: 500 }
         )
       }
 
-      console.log('[DEBUG] Auth user created successfully:', authData.user.id)
+      console.log('[DEBUG] User invited successfully:', authData.user.id)
       authUserId = authData.user.id
       userEmail = authData.user.email!
 
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
       access: createAccess ? {
         user_id: authUserId,
         email: userEmail,
-        password: access!.password
+        invitation_sent: true
       } : null
     })
 
