@@ -55,6 +55,8 @@ function LoginForm() {
     setLoading(true)
     try {
       await signIn(email, password, rememberMe)
+      // Petite pause pour laisser Supabase persister la session
+      await new Promise(resolve => setTimeout(resolve, 100))
       router.push('/')
     } catch (err: any) {
       const msg = err.message || 'Échec de la connexion'

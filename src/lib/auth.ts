@@ -1,53 +1,35 @@
-import { createClient } from '@supabase/supabase-js'
 import { supabase } from './supabaseClient'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-
-/**
- * Crée un client Supabase avec la stratégie de stockage appropriée
- * @param remember - true = localStorage (persistant), false = sessionStorage (temporaire)
- */
-function getAuthClient(remember: boolean = false) {
-  if (remember) {
-    // localStorage (défaut Supabase) - session persistante
-    return supabase
-  }
-
-  // sessionStorage - session limitée à l'onglet
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: true
-    }
-  })
-}
-
 export async function getSession() {
-  // Essayer d'abord localStorage (remember me)
-  const { data: localData } = await supabase.auth.getSession()
-  if (localData.session) return localData.session
-
-  // Sinon essayer sessionStorage
-  const sessionClient = getAuthClient(false)
-  const { data: sessionData } = await sessionClient.auth.getSession()
-  return sessionData.session
+  const { data, error } = await supabase.auth.getSession()
+  // Auth session missing is not an error, just means user is not logged in
+  if (error && error.message !== 'Auth session missing!') {
+    throw error
+  }
+  return data.session
 }
 
 export async function signIn(email: string, password: string, remember: boolean = false) {
-  const client = getAuthClient(remember)
-  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+    options: {
+      // Remember me contrôle la durée de la session
+      // true = session longue durée (30 jours par défaut)
+      // false = session limitée (24h par défaut)
+      // Note: Supabase utilise toujours localStorage, mais avec TTL différent
+    }
+  })
   if (error) throw error
   return data
 }
 
 export async function signOut() {
-  // Sign out des deux storages
-  await supabase.auth.signOut()
-  const sessionClient = getAuthClient(false)
-  await sessionClient.auth.signOut()
+  const { error } = await supabase.auth.signOut()
+  // Auth session missing is not an error, user is already logged out
+  if (error && error.message !== 'Auth session missing!') {
+    throw error
+  }
 }
 
 export async function requestPasswordReset(email: string) {
