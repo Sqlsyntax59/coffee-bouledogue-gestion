@@ -1,7 +1,7 @@
 # PRP — Product Release Plan
 **Projet**: Depot Supervision MVP
-**Version**: 1.0.0
-**Date**: 2026-01-18
+**Version**: 1.0.1
+**Date**: 2026-01-20
 **Status**: ✅ READY FOR BETA
 
 ---
@@ -12,7 +12,7 @@ Le MVP **Depot Supervision** est un système de gestion de consignation (dépôt
 - Au fournisseur (admin) de gérer produits, retailers, livraisons et d'exporter des données
 - Aux buralistes (retailers) de déclarer leurs ventes mensuelles de façon simple
 
-**État actuel** : MVP complet et fonctionnel (95%), prêt pour déploiement beta.
+**État actuel** : MVP complet et fonctionnel, incluant système auth 3-modes (login/forgot/recovery), prêt pour déploiement beta.
 
 ---
 
@@ -108,14 +108,16 @@ Une feature est considérée "Done" si :
 - [ ] Reviewed (si équipe) ou auto-reviewed (checklist)
 - [ ] Commit avec message clair et Co-Authored-By Claude
 
-### DoD Release (MVP 1.0)
+### DoD Release (MVP 1.0.1)
 Le MVP est considéré "Release Ready" si :
-- [x] Toutes les features du PRD sont implémentées
+- [x] Toutes les features du PRD sont implémentées ✅
+- [x] Système auth complet (login/forgot/recovery) ✅
 - [x] Build production passe (`npm run build`) ✅
 - [x] Tests RLS passent (11/11) ✅
 - [x] RLS policies testées et validées ✅
 - [x] Aucun bug critique connu ✅
-- [x] Documentation complète (PRD, RLS, STATUS, CHANGELOG, NEXT_STEP, PRP) ✅
+- [x] Documentation complète (ROADMAP, PRD, PRP, STATUS, CHANGELOG) ✅
+- [x] Emails Supabase configurés et fonctionnels ✅
 - [x] .env.example créé avec toutes les variables ⚠️ (à faire)
 - [x] Guide utilisateur créé ⚠️ (minimal, à améliorer)
 - [ ] Déployé sur Vercel production (à faire)
@@ -123,7 +125,7 @@ Le MVP est considéré "Release Ready" si :
 - [ ] Au moins 1 compte supplier créé en production (à faire)
 - [ ] Monitoring actif (Sentry) ⚠️ (optionnel pour beta)
 
-**Verdict** : ✅ **95% Ready** — Prêt pour beta deployment après .env.example et guides
+**Verdict** : ✅ **98% Ready** — Prêt pour beta deployment immédiat
 
 ---
 

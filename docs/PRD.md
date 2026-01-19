@@ -1,7 +1,7 @@
 # PRD — Depot Supervision MVP
-**Version**: 2.0
-**Statut**: Source de vérité (Implémentation complète)
-**Dernière mise à jour**: 2026-01-18
+**Version**: 2.1
+**Statut**: Source de vérité (Implémentation complète + Auth Evolution v1.0.1)
+**Dernière mise à jour**: 2026-01-20
 
 ---
 
@@ -158,9 +158,27 @@ Le produit permet :
 ### Parcours Retailer (Buraliste)
 
 #### 1. Login (`/login`)
+**Mode Login Classique**
 - Email + mot de passe (fournis par supplier)
-- Redirect automatique vers `/retailer` après login
+- Remember me checkbox (UI-only, préparation future)
+- Messages d'erreur explicites ("Email ou mot de passe incorrect")
+- Redirect automatique vers `/retailer/stock` après login
 - Logo agrandi (320x320px) + watermark global
+
+**Mode Forgot Password**
+- Lien "Mot de passe oublié ?" sur page login
+- Formulaire email uniquement
+- Envoi email reset password via Supabase Auth
+- Email contient lien sécurisé vers mode recovery
+- Message succès : "Email envoyé avec succès ! Vérifiez votre boîte de réception"
+
+**Mode Recovery (Reset Password)**
+- Accès via lien email Supabase (token dans URL hash)
+- Détection automatique token recovery
+- Formulaire : nouveau mot de passe + confirmation
+- Validation : min 6 caractères, passwords identiques
+- Après succès : redirect vers mode login
+- Message : "Mot de passe modifié avec succès !"
 
 #### 2. Dashboard (`/retailer`)
 - **Vue d'ensemble** :
@@ -382,6 +400,7 @@ Le produit permet :
 |---------|------|-------------|
 | 1.0 | 2026-01-01 | Version initiale |
 | 2.0 | 2026-01-18 | Mise à jour complète post-implémentation MVP :<br>- Ajout gestion retailers (CRUD + accès login)<br>- Ajout suppression produits avec protections<br>- Ajout système ledger (stock_movements)<br>- Ajout workflow consignments (DRAFT/POSTED/CANCELLED)<br>- Ajout suppression déclarations<br>- Ajout ajustements manuels<br>- Mise à jour tous les parcours avec détails implémentation |
+| 2.1 | 2026-01-20 | Auth Evolution v1.0.1 :<br>- Ajout système auth 3-modes (login/forgot/recovery)<br>- Ajout remember me checkbox (UI-only)<br>- Ajout forgot password par email<br>- Ajout password recovery depuis lien email<br>- Redirect retailers vers /retailer/stock au lieu de /retailer<br>- Messages d'erreur explicites<br>- Suspense boundary Next.js 15 |
 
 ---
 

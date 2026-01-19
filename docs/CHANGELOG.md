@@ -6,6 +6,46 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.0.1] - 2026-01-20
+
+### Added
+- **Système d'authentification complet 3-modes**
+  - Mode "login" classique (email + mot de passe)
+  - Mode "forgot" : réinitialisation mot de passe par email
+  - Mode "recovery" : définir nouveau mot de passe après reset
+  - Détection automatique token recovery depuis URL hash Supabase
+  - Fonction `requestPasswordReset()` dans `src/lib/auth.ts`
+  - Fonction `updatePassword()` dans `src/lib/auth.ts`
+
+- **UX améliorée page login**
+  - Remember me checkbox (UI-only, préparation future)
+  - Messages d'erreur explicites ("Email ou mot de passe incorrect")
+  - Loading states sur tous les boutons
+  - Délai 100ms post-login pour persistence session Supabase
+  - Suspense boundary pour Next.js 15 (useSearchParams)
+
+- **Redirection intelligente**
+  - Retailers redirigés vers `/retailer/stock` au lieu de `/retailer`
+  - Landing direct sur la page Stock après login
+
+### Changed
+- **Configuration emails Supabase**
+  - Secure password change activé
+  - Redirect URL configurée : `{window.location.origin}/login`
+  - Templates emails fonctionnels
+
+- **Page login (`src/app/login/page.tsx`)**
+  - Refonte complète avec state machine 3 modes (login/forgot/recovery)
+  - Wrapper Suspense pour composant LoginForm
+
+### Fixed
+- Next.js 15 useSearchParams() : Ajout Suspense boundary obligatoire
+- Session persistence : Délai 100ms après login pour éviter redirect immédiat
+- Recovery mode detection : Hash params Supabase correctement parsés
+- Console logs debug nettoyés après validation recovery flow
+
+---
+
 ## [1.0.0] - 2026-01-18
 
 ### Added

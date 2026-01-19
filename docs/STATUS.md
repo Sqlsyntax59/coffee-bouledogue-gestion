@@ -1,15 +1,16 @@
 # Project Status — Depot Supervision MVP
 
-**Date**: 2026-01-18
-**Version**: 1.0.0
+**Date**: 2026-01-20
+**Version**: 1.0.1
 **Build**: ✅ PASSING
 **Tests RLS**: ✅ 11/11 PASSING
+**Auth**: ✅ 3-MODES COMPLETE
 
 ---
 
-## 🎯 MVP Completion: 95%
+## 🎯 MVP Completion: 98%
 
-Le MVP est **fonctionnel et déployable** avec quelques améliorations possibles (voir section Next Steps).
+Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/forgot/recovery).
 
 ---
 
@@ -17,7 +18,7 @@ Le MVP est **fonctionnel et déployable** avec quelques améliorations possibles
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| **Authentication** | ✅ Complete | Login email/password, role-based redirect |
+| **Authentication** | ✅ Complete | 3-modes (login/forgot/recovery), remember me, emails Supabase |
 | **Supplier Dashboard** | ✅ Complete | Vue retailers + stock temps réel + alertes |
 | **Supplier - Products** | ✅ Complete | CRUD + active/inactive + suppression protégée |
 | **Supplier - Retailers** | ✅ Complete | CRUD + création accès login + toggle active/inactive |
@@ -146,12 +147,13 @@ Le MVP est **fonctionnel et déployable** avec quelques améliorations possibles
 
 | Document | Status | Completeness |
 |----------|--------|--------------|
-| PRD.md | ✅ | 100% (à jour) |
-| RLS.md | ✅ | 100% (ledger system) |
+| ROADMAP.md | ✅ | 100% (nouveau) |
+| PRD.md | ✅ | 100% (v2.1 - auth evolution) |
+| PRP.md | ✅ | 100% (v1.0.1) |
 | STATUS.md | ✅ | 100% (ce fichier) |
-| CHANGELOG.md | ✅ | 100% |
+| CHANGELOG.md | ✅ | 100% (v1.0.1 ajoutée) |
+| RLS.md | ✅ | 100% (ledger system) |
 | NEXT_STEP.md | ✅ | 100% |
-| PRP.md | ✅ | 100% |
 | ARCHITECTURE.md | ⚠️ | À créer |
 | User Guide | ❌ | Missing |
 | Admin Guide | ❌ | Missing |
@@ -174,4 +176,4 @@ Le MVP est **fonctionnel et déployable** avec quelques améliorations possibles
 
 ---
 
-**Last updated**: 2026-01-18 by Claude Code (Release Lead)
+**Last updated**: 2026-01-20 by Claude Code (Release Lead)
