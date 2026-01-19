@@ -15,7 +15,24 @@
       "Bash(taskkill:*)",
       "Bash(npx tsx:*)",
       "Bash(grep:*)",
-      "Bash(timeout 5 tail:*)"
+      "Bash(timeout 5 tail:*)",
+      "Bash(ls:*)",
+      "Bash(git tag:*)",
+      "Bash(git push:*)",
+      "Bash(git remote add:*)",
+      "Bash(gh:*)",
+      "Bash(clip.exe)",
+      "Bash(if not exist \"node_modules\" npm install)",
+      "Bash(npx next dev)",
+      "Bash(curl:*)",
+      "Bash(vercel --version:*)",
+      "Bash(git describe:*)",
+      "Bash(vercel --prod:*)",
+      "Bash(vercel env add:*)",
+      "Bash(vercel deploy:*)"
+    ],
+    "additionalDirectories": [
+      "c:\\Dev\\Projets_Client\\Dam\\gestionstock"
     ]
   }
 }
