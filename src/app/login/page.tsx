@@ -1,16 +1,27 @@
 'use client'
 
-import { useState, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
-import { signIn } from '@/lib/auth'
+import { useState, useEffect, FormEvent } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { signIn, updatePassword } from '@/lib/auth'
 import Image from 'next/image'
 
 export default function LoginPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [isRecovery, setIsRecovery] = useState(false)
+
+  useEffect(() => {
+    const type = searchParams.get('type')
+    if (type === 'recovery') {
+      setIsRecovery(true)
+    }
+  }, [searchParams])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -31,6 +42,33 @@ export default function LoginPage() {
     }
   }
 
+  async function handlePasswordReset(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+
+    if (newPassword !== confirmPassword) {
+      setError('Les mots de passe ne correspondent pas')
+      return
+    }
+
+    if (newPassword.length < 6) {
+      setError('Le mot de passe doit contenir au moins 6 caractères')
+      return
+    }
+
+    setLoading(true)
+    try {
+      await updatePassword(newPassword)
+      alert('Mot de passe défini avec succès !')
+      setIsRecovery(false)
+      router.push('/login')
+    } catch (err: any) {
+      setError(err.message || 'Erreur lors de la définition du mot de passe')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center">
       <div className="max-w-md w-full mx-4">
@@ -46,9 +84,59 @@ export default function LoginPage() {
             />
           </div>
 
-          <h1 className="text-2xl font-bold text-center mb-6 text-gray-800">Connexion</h1>
+          <h1 className="text-2xl font-bold text-center mb-6 text-gray-800">
+            {isRecovery ? 'Définir votre mot de passe' : 'Connexion'}
+          </h1>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {isRecovery ? (
+            <form onSubmit={handlePasswordReset} className="space-y-4">
+              <p className="text-sm text-gray-600 mb-4">Choisissez un nouveau mot de passe pour votre compte</p>
+              <div>
+                <label className="block text-sm font-medium mb-1.5 text-gray-700">Nouveau mot de passe</label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  placeholder="Au moins 6 caractères"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1.5 text-gray-700">Confirmer le mot de passe</label>
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  placeholder="Retapez le mot de passe"
+                />
+              </div>
+              {error && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                  <p className="text-red-700 text-sm">{error}</p>
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-blue-500/30 transition-all"
+              >
+                {loading ? (
+                  <>
+                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    Enregistrement...
+                  </>
+                ) : (
+                  'Définir le mot de passe'
+                )}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1.5 text-gray-700">Email</label>
               <input
@@ -89,6 +177,7 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+          )}
         </div>
       </div>
     </div>

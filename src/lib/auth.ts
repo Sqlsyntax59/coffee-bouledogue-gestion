@@ -23,6 +23,12 @@ export async function signOut() {
   }
 }
 
+export async function updatePassword(newPassword: string) {
+  const { data, error } = await supabase.auth.updateUser({ password: newPassword })
+  if (error) throw error
+  return data
+}
+
 export async function fetchMyProfile() {
   const session = await getSession()
   if (!session) return null
