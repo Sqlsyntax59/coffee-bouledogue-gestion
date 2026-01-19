@@ -33,8 +33,15 @@ function LoginForm() {
 
   // Détection mode recovery au montage
   useEffect(() => {
+    console.log('🔍 Detection recovery mode')
+    console.log('URL complète:', window.location.href)
+    console.log('Hash:', window.location.hash)
+
     const type = searchParams.get('type')
+    console.log('Query param type:', type)
+
     if (type === 'recovery') {
+      console.log('✅ Recovery mode activé via query param')
       setMode('recovery')
       return
     }
@@ -43,8 +50,14 @@ function LoginForm() {
     const accessToken = hashParams.get('access_token')
     const tokenType = hashParams.get('type')
 
+    console.log('Hash access_token:', accessToken ? 'présent' : 'absent')
+    console.log('Hash type:', tokenType)
+
     if (accessToken && tokenType === 'recovery') {
+      console.log('✅ Recovery mode activé via hash')
       setMode('recovery')
+    } else {
+      console.log('❌ Aucun token de recovery détecté')
     }
   }, [searchParams])
 
