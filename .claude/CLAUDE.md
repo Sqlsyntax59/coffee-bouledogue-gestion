@@ -3,7 +3,7 @@
 ## Identité du Projet
 
 **Nom du projet** : Depot Supervision MVP (gestionstock)
-**Version** : 1.0.0
+**Version** : 1.0.1
 **Stack technique** : Node.js + Supabase
 **Langage principal** : JavaScript/TypeScript
 
