@@ -28,21 +28,44 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Retailers redirigés vers `/retailer/stock` au lieu de `/retailer`
   - Landing direct sur la page Stock après login
 
+- **Script utilitaire**
+  - `scripts/update-supplier-email.ts` : Mise à jour email supplier via Admin API
+
 ### Changed
 - **Configuration emails Supabase**
   - Secure password change activé
-  - Redirect URL configurée : `{window.location.origin}/login`
+  - Redirect URL configurée : `{window.location.origin}/login?type=recovery`
   - Templates emails fonctionnels
 
 - **Page login (`src/app/login/page.tsx`)**
   - Refonte complète avec state machine 3 modes (login/forgot/recovery)
   - Wrapper Suspense pour composant LoginForm
 
+- **Migration 0011 : Optimisation RLS (performance warnings)**
+  - Élimination warnings `auth_rls_initplan` : auth.uid() wrappé en subquery
+  - Élimination warnings `multiple_permissive_policies` : fusion policies avec OR logic
+  - Passage de 33 policies avec warnings à 40+ policies optimisées (0 warnings)
+  - Séparation INSERT/UPDATE/DELETE en policies distinctes (syntaxe PostgreSQL)
+
+- **Migration 0012 : Correction security_definer_view**
+  - `vw_current_stock` recréée avec `security_invoker = true`
+  - Enforce RLS depuis `stock_movements` au lieu de bypass
+
+- **Seed data**
+  - Email supplier mis à jour : `supplier@test.local` → `maleocokesix@gmail.com`
+
 ### Fixed
 - Next.js 15 useSearchParams() : Ajout Suspense boundary obligatoire
 - Session persistence : Délai 100ms après login pour éviter redirect immédiat
 - Recovery mode detection : Hash params Supabase correctement parsés
 - Console logs debug nettoyés après validation recovery flow
+- **Password recovery redirect** : Ajout paramètre `?type=recovery` au redirectTo
+- **RLS performance** : 0 warnings Supabase advisor (auth_rls_initplan, multiple_permissive_policies)
+- **Security definer view** : 0 errors Supabase advisor (vw_current_stock)
+
+### Security
+- **Migration 0011** : Optimisation requêtes RLS via STABLE subqueries
+- **Migration 0012** : Enforce RLS sur view au lieu de bypass avec SECURITY DEFINER
 
 ---
 

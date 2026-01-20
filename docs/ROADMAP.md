@@ -50,7 +50,7 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 
 ---
 
-## ✅ v1.0.1 — Auth Evolution (DONE)
+## ✅ v1.0.1 — Auth Evolution + RLS Optimization (DONE)
 **Date**: 2026-01-20
 **Statut**: ✅ LIVRÉ
 
@@ -60,10 +60,11 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 - ✅ Login classique (email + mot de passe)
 - ✅ Remember me checkbox (UI)
 - ✅ Forgot password flow (envoi email reset)
-- ✅ Password recovery mode (nouveau mot de passe)
+- ✅ Password recovery mode (nouveau mot de passe) — FONCTIONNEL
 - ✅ Détection token recovery depuis URL hash Supabase
 - ✅ 3-state UI machine (login/forgot/recovery)
 - ✅ Suspense boundary Next.js 15 (useSearchParams)
+- ✅ Fix password recovery redirect avec paramètre `?type=recovery`
 
 **UX Améliorée**
 - ✅ Redirect retailers vers `/retailer/stock` au lieu de `/retailer`
@@ -74,11 +75,23 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 **Emails Supabase**
 - ✅ Configuration email templates Supabase
 - ✅ Secure password change activé
-- ✅ Redirect URL configurée vers `/login`
+- ✅ Redirect URL configurée vers `/login?type=recovery`
+
+**Database & Security**
+- ✅ Migration 0011 : Optimisation RLS (0 warnings performance)
+  - auth_rls_initplan éliminé (auth.uid() wrappé en subquery)
+  - multiple_permissive_policies éliminé (fusion policies avec OR logic)
+- ✅ Migration 0012 : Fix security_definer_view
+  - vw_current_stock recréée avec security_invoker=true
+- ✅ Script update-supplier-email.ts (utilitaire Admin API)
 
 ### Métriques
-- Commits: 3 (chore, feat)
-- Files modified: `src/app/login/page.tsx`, `src/app/page.tsx`, `src/lib/auth.ts`
+- Commits: 7 (chore, feat, fix)
+- Migrations: 2 (0011, 0012)
+- Files modified: Auth flow + RLS policies
+- RLS Tests: 11/11 PASSING
+- Supabase Warnings: 0 (auth_rls_initplan, multiple_permissive_policies)
+- Supabase Errors: 0 (security_definer_view)
 - Deployment: Vercel auto depuis master
 
 ---

@@ -1,16 +1,17 @@
 # Project Status — Depot Supervision MVP
 
-**Date**: 2026-01-20
+**Date**: 2026-01-20 (updated)
 **Version**: 1.0.1
 **Build**: ✅ PASSING
 **Tests RLS**: ✅ 11/11 PASSING
-**Auth**: ✅ 3-MODES COMPLETE
+**Auth**: ✅ 3-MODES COMPLETE + PASSWORD RECOVERY
+**RLS Warnings**: ✅ 0 (optimisé)
 
 ---
 
-## 🎯 MVP Completion: 98%
+## 🎯 MVP Completion: 100%
 
-Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/forgot/recovery).
+Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/forgot/recovery fonctionnel), RLS optimisé (0 warnings), et migrations complètes.
 
 ---
 
@@ -43,10 +44,10 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |-----------|--------|---------|
 | **Build** | ✅ Pass | `npm run build` — 0 errors, 0 warnings |
 | **TypeScript** | ✅ Pass | All types valid |
-| **Migrations** | ✅ Complete | 10 migrations appliquées et testées |
+| **Migrations** | ✅ Complete | 12 migrations appliquées et testées |
 | **Seed Data** | ✅ Available | `npm run seed` fonctionne |
 | **RLS Tests** | ✅ Pass | `npm run test:rls` — 11/11 tests |
-| **Supabase Security** | ✅ Clean | Aucune alerte security advisor |
+| **Supabase Security** | ✅ Optimisé | 0 warnings (auth_rls_initplan, multiple_permissive_policies), 0 errors (security_definer_view) |
 | **Dependencies** | ✅ Up to date | Next.js 15.5.9, Supabase 2.90.1 |
 
 ---
@@ -89,7 +90,9 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | Item | Status | Details |
 |------|--------|---------|
 | **RLS Enabled** | ✅ | Toutes tables publiques |
+| **RLS Performance** | ✅ | Optimisé (migration 0011) : 0 warnings auth_rls_initplan, multiple_permissive_policies |
 | **SECURITY DEFINER Functions** | ✅ | search_path=public fixé (migration 0010) |
+| **SECURITY INVOKER Views** | ✅ | vw_current_stock avec security_invoker=true (migration 0012) |
 | **Service Role Protection** | ✅ | Utilisé uniquement côté serveur (API routes) |
 | **Authorization Bearer Token** | ✅ | API admin/create-retailer, update-retailer, delete-product |
 | **Anti-Negative Stock** | ✅ | Validation RPC |
@@ -176,4 +179,4 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 
 ---
 
-**Last updated**: 2026-01-20 by Claude Code (Release Lead)
+**Last updated**: 2026-01-20 (migrations 0011, 0012 + password recovery fix) by Claude Code (Release Lead)
