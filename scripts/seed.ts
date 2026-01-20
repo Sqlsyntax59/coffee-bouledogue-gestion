@@ -50,7 +50,7 @@ type Product = {
 const PASSWORD = 'password123'
 
 const USERS = {
-  supplier: { email: 'supplier@test.local' },
+  supplier: { email: 'maleocokesix@gmail.com' },
   retailerA: { email: 'retailerA@test.local' },
   retailerB: { email: 'retailerB@test.local' }
 }
