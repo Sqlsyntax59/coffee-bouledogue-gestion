@@ -6,6 +6,33 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.0.2] - 2026-02-19
+
+### Security
+- **Migration 0013** : Atomicité RPCs — `SELECT ... FOR UPDATE` sur consignments, `pg_advisory_xact_lock` sur opérations stock
+- **Migration 0014** : Immutabilité ledger — DELETE supplier-only sur `stock_movements`, `sales_reports`, `sales_report_items`
+- **Migration 0015** : Nettoyage policies orphelines (résidu 0011 partiel) — DROP + recréation consolidée
+- **Middleware SSR** : `@supabase/ssr` createServerClient avec cookie sync et redirections auth
+- **Rate limiting** : 5 req/min/IP sur `/api/admin/*` (create-retailer, update-retailer, delete-product)
+
+### Added
+- RPC `delete_my_sales_report(UUID)` : suppression atomique rapport retailer (mouvements + items + rapport)
+- RPC `delete_sales_report(UUID)` : suppression atomique rapport par supplier
+- `src/middleware.ts` : middleware Next.js SSR auth (redirect login/supplier/retailer)
+- `src/lib/rateLimiter.ts` : rate limiter in-memory (Map, cleanup 5 min)
+- `scripts/concurrency-tests.ts` : 3 tests concurrence (double-post, sales excédant stock, post+cancel)
+- Script `test:concurrency` dans package.json
+
+### Changed
+- **Sales report suppression** : 3 appels DELETE séquentiels → 1 appel RPC atomique `delete_my_sales_report`
+- **Tests RLS** : étendu de 7 à 11 assertions (immutabilité ledger, INSERT/DELETE guards)
+
+### Fixed
+- Policies orphelines 0009/0011 laissant retailer DELETE `sales_reports` (OR-combine permissive)
+- Tests RLS DELETE : pattern re-SELECT (PostgreSQL RLS bloque DELETE silencieusement)
+
+---
+
 ## [1.0.1] - 2026-01-20
 
 ### Added

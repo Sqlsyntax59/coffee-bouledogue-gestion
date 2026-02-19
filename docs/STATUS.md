@@ -1,11 +1,13 @@
 # Project Status — Depot Supervision MVP
 
-**Date**: 2026-01-20 (updated)
-**Version**: 1.0.1
+**Date**: 2026-02-19 (updated)
+**Version**: 1.0.2
 **Build**: ✅ PASSING
 **Tests RLS**: ✅ 11/11 PASSING
-**Auth**: ✅ 3-MODES COMPLETE + PASSWORD RECOVERY
+**Tests Concurrence**: ✅ 6/6 PASSING
+**Auth**: ✅ 3-MODES COMPLETE + PASSWORD RECOVERY + SSR MIDDLEWARE
 **RLS Warnings**: ✅ 0 (optimisé)
+**Rate Limiting**: ✅ 5 req/min/IP sur /api/admin/*
 
 ---
 
@@ -44,9 +46,12 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |-----------|--------|---------|
 | **Build** | ✅ Pass | `npm run build` — 0 errors, 0 warnings |
 | **TypeScript** | ✅ Pass | All types valid |
-| **Migrations** | ✅ Complete | 12 migrations appliquées et testées |
+| **Migrations** | ✅ Complete | 15 migrations appliquées et testées |
 | **Seed Data** | ✅ Available | `npm run seed` fonctionne |
 | **RLS Tests** | ✅ Pass | `npm run test:rls` — 11/11 tests |
+| **Concurrency Tests** | ✅ Pass | `npm run test:concurrency` — 6/6 tests |
+| **SSR Middleware** | ✅ Active | `@supabase/ssr` cookie sync + auth redirect |
+| **Rate Limiting** | ✅ Active | 5 req/min/IP on /api/admin/* |
 | **Supabase Security** | ✅ Optimisé | 0 warnings (auth_rls_initplan, multiple_permissive_policies), 0 errors (security_definer_view) |
 | **Dependencies** | ✅ Up to date | Next.js 15.5.9, Supabase 2.90.1 |
 
@@ -77,10 +82,12 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |----------|------|--------|
 | `is_supplier()` | All | ✅ Active |
 | `my_retailer_id()` | All | ✅ Active |
-| `post_consignment(uuid)` | Admin only | ✅ Active |
-| `cancel_consignment(uuid, text)` | Admin only | ✅ Active |
-| `create_sales_report(...)` | Admin/Retailer(own) | ✅ Active |
-| `create_adjustment(...)` | Admin/Retailer(own) | ✅ Active |
+| `post_consignment(uuid)` | Admin only | ✅ Active (FOR UPDATE lock) |
+| `cancel_consignment(uuid, text)` | Admin only | ✅ Active (FOR UPDATE lock) |
+| `create_sales_report(...)` | Admin/Retailer(own) | ✅ Active (advisory lock) |
+| `create_adjustment(...)` | Admin/Retailer(own) | ✅ Active (advisory lock) |
+| `delete_my_sales_report(uuid)` | Retailer(own) | ✅ Active (advisory lock) |
+| `delete_sales_report(uuid)` | Admin only | ✅ Active (advisory lock) |
 | `ledger_statement_lines(uuid, text)` | Admin/Retailer(own) | ✅ Active |
 
 ---
@@ -96,7 +103,9 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | **Service Role Protection** | ✅ | Utilisé uniquement côté serveur (API routes) |
 | **Authorization Bearer Token** | ✅ | API admin/create-retailer, update-retailer, delete-product |
 | **Anti-Negative Stock** | ✅ | Validation RPC |
-| **Ledger Immutability** | ✅ | Pas d'UPDATE/DELETE direct sur stock_movements |
+| **Ledger Immutability** | ✅ | DELETE supplier-only, pas d'UPDATE/INSERT direct retailer |
+| **Atomicity (Race Conditions)** | ✅ | FOR UPDATE + advisory locks sur toutes les RPCs mutation |
+| **Rate Limiting** | ✅ | 5 req/min/IP sur /api/admin/* (in-memory) |
 | **Data Isolation** | ✅ | Retailer ne voit que ses données (testé) |
 
 ---
@@ -115,8 +124,10 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |------|----------|--------|
 | Tables legacy `stock_declarations*` | Low | Peuvent être supprimées après migration data complète |
 | Scripts multiples de migration manuelle | Low | Utiles pour debug, mais pourraient être archivés |
+| Rate limiter in-memory (reset au deploy) | Low | Suffisant MVP, Redis si scale |
 | Pas de tests E2E automatisés | Medium | Tests manuels uniquement pour l'instant |
 | Pas de CI/CD | Low | Déploiement manuel |
+| Pas de monitoring/alerting (Sentry) | Medium | Erreurs non capturées en production |
 
 ---
 
@@ -136,7 +147,7 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |-------------|--------|
 | Production build works | ✅ |
 | Environment variables documented | ✅ (.env.example) |
-| Database migrations ready | ✅ (10 migrations) |
+| Database migrations ready | ✅ (15 migrations) |
 | RLS policies tested | ✅ |
 | User documentation | ⚠️ Minimal (PRD only) |
 | Admin onboarding guide | ⚠️ Missing |
@@ -179,4 +190,4 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 
 ---
 
-**Last updated**: 2026-01-20 (migrations 0011, 0012 + password recovery fix) by Claude Code (Release Lead)
+**Last updated**: 2026-02-19 (Sprint 1 P0 hardening: migrations 0013-0015, middleware SSR, rate limiting) by Claude Code (Release Lead)
