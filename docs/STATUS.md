@@ -1,13 +1,16 @@
 # Project Status — Depot Supervision MVP
 
 **Date**: 2026-02-19 (updated)
-**Version**: 1.0.2
+**Version**: 1.1.0
 **Build**: ✅ PASSING
 **Tests RLS**: ✅ 11/11 PASSING
 **Tests Concurrence**: ✅ 6/6 PASSING
 **Auth**: ✅ 3-MODES COMPLETE + PASSWORD RECOVERY + SSR MIDDLEWARE
 **RLS Warnings**: ✅ 0 (optimisé)
 **Rate Limiting**: ✅ 5 req/min/IP sur /api/admin/*
+**Monthly Reminder Cron**: ✅ READY (DRY_RUN sans RESEND_API_KEY)
+**Sentry**: ✅ PREPARED (activé avec SENTRY_DSN)
+**CI GitHub Actions**: ✅ PREPARED (ci.yml)
 
 ---
 
@@ -37,6 +40,9 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | **Ledger System** | ✅ Complete | Single source of truth via stock_movements |
 | **Anti-Negative Stock** | ✅ Complete | Validé dans RPC create_sales_report + create_adjustment |
 | **Logo/Branding** | ✅ Complete | Watermark global + logo agrandi page login |
+| **Monthly Reminder** | ✅ Complete | Cron Vercel daily 06:00 UTC, idempotence UNIQUE, DRY_RUN/Resend |
+| **Sentry Monitoring** | ⚙️ Prepared | @sentry/nextjs installé, configs prêtes, activé avec SENTRY_DSN |
+| **CI/CD** | ⚙️ Prepared | GitHub Actions ci.yml (install + build + lint) |
 
 ---
 
@@ -46,7 +52,7 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |-----------|--------|---------|
 | **Build** | ✅ Pass | `npm run build` — 0 errors, 0 warnings |
 | **TypeScript** | ✅ Pass | All types valid |
-| **Migrations** | ✅ Complete | 15 migrations appliquées et testées |
+| **Migrations** | ✅ Complete | 16 migrations appliquées et testées |
 | **Seed Data** | ✅ Available | `npm run seed` fonctionne |
 | **RLS Tests** | ✅ Pass | `npm run test:rls` — 11/11 tests |
 | **Concurrency Tests** | ✅ Pass | `npm run test:concurrency` — 6/6 tests |
@@ -70,6 +76,7 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | `stock_movements` | Ledger (single source of truth) | ✅ | Active |
 | `sales_reports` | Déclarations mensuelles retailer | ✅ | Active |
 | `sales_report_items` | Lignes déclarations | ✅ | Active |
+| `reminder_logs` | Logs relances email (system-owned) | ✅ | Active |
 
 ### Tables (Legacy/Audit)
 | Table | Status | Notes |
@@ -107,6 +114,8 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | **Atomicity (Race Conditions)** | ✅ | FOR UPDATE + advisory locks sur toutes les RPCs mutation |
 | **Rate Limiting** | ✅ | 5 req/min/IP sur /api/admin/* (in-memory) |
 | **Data Isolation** | ✅ | Retailer ne voit que ses données (testé) |
+| **Cron Auth** | ✅ | `x-cron-secret` header obligatoire (401 si absent) |
+| **reminder_logs** | ✅ | System-owned, aucune policy écriture pour authenticated |
 
 ---
 
@@ -126,8 +135,8 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | Scripts multiples de migration manuelle | Low | Utiles pour debug, mais pourraient être archivés |
 | Rate limiter in-memory (reset au deploy) | Low | Suffisant MVP, Redis si scale |
 | Pas de tests E2E automatisés | Medium | Tests manuels uniquement pour l'instant |
-| Pas de CI/CD | Low | Déploiement manuel |
-| Pas de monitoring/alerting (Sentry) | Medium | Erreurs non capturées en production |
+| Pas de CI/CD activé | Low | Workflow prêt, à activer sur push |
+| Sentry non activé | Low | Configs prêtes, nécessite SENTRY_DSN |
 
 ---
 
@@ -147,7 +156,7 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |-------------|--------|
 | Production build works | ✅ |
 | Environment variables documented | ✅ (.env.example) |
-| Database migrations ready | ✅ (15 migrations) |
+| Database migrations ready | ✅ (16 migrations) |
 | RLS policies tested | ✅ |
 | User documentation | ⚠️ Minimal (PRD only) |
 | Admin onboarding guide | ⚠️ Missing |
@@ -165,7 +174,8 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 | PRD.md | ✅ | 100% (v2.1 - auth evolution) |
 | PRP.md | ✅ | 100% (v1.0.1) |
 | STATUS.md | ✅ | 100% (ce fichier) |
-| CHANGELOG.md | ✅ | 100% (v1.0.1 ajoutée) |
+| CHANGELOG.md | ✅ | 100% (v1.1.0 ajoutée) |
+| architecture-reminders.md | ✅ | 100% (système relances) |
 | RLS.md | ✅ | 100% (ledger system) |
 | NEXT_STEP.md | ✅ | 100% |
 | ARCHITECTURE.md | ⚠️ | À créer |
@@ -184,10 +194,10 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 
 ### Ce qui pourrait être amélioré
 - Interface retailer : encore plus simplifiée (mobile-first)
-- Notifications : alertes email pour déclarations manquantes
+- ~~Notifications : alertes email pour déclarations manquantes~~ ✅ Implémenté (Sprint 2)
 - Export CSV : prévisualisation avant téléchargement
 - Tests E2E : automatiser les parcours utilisateurs
 
 ---
 
-**Last updated**: 2026-02-19 (Sprint 1 P0 hardening: migrations 0013-0015, middleware SSR, rate limiting) by Claude Code (Release Lead)
+**Last updated**: 2026-02-19 (Sprint 2 P1: monthly reminder cron, Sentry prep, CI prep) by Claude Code (Release Lead)

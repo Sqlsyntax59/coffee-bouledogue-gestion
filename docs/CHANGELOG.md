@@ -6,6 +6,30 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.1.0] - 2026-02-19
+
+### Added
+- **Migration 0016** : Table `reminder_logs` (idempotence UNIQUE, RLS supplier-only SELECT, system-owned)
+- **Cron route** `/api/cron/monthly-reminder` : relance email mensuelle pour rapports manquants
+  - Auth via `x-cron-secret` header
+  - Gate jour du mois configurable (`REMINDER_DAY_OF_MONTH`)
+  - Calcul automatique période M-1 (gère janvier → décembre)
+  - Idempotence via UNIQUE constraint (`retailer_id, period, reminder_type`)
+  - Mode DRY_RUN si `RESEND_API_KEY` absent
+  - Log structuré JSON du résumé d'exécution
+- **Vercel Cron** : `vercel.json` schedule daily 06:00 UTC
+- **Script local** : `npm run cron:monthly-reminder` pour test local
+- **Intégration Resend** : email en français avec CTA "Faire ma déclaration"
+- **Sentry Next.js** : `@sentry/nextjs` installé + configs client/server/edge (prêt, non activé sans DSN)
+- **GitHub Actions CI** : workflow `ci.yml` (install, build, lint) — prêt à activer
+
+### Security
+- Route cron protégée par `CRON_SECRET` (401 si invalide/absent)
+- Aucune donnée sensible (email, nom) dans les réponses HTTP — uniquement des compteurs
+- Erreurs traitées retailer par retailer (un échec n'arrête pas le batch)
+
+---
+
 ## [1.0.2] - 2026-02-19
 
 ### Security

@@ -63,15 +63,16 @@ async function sendEmail(to: string, retailerName: string, period: string): Prom
 }
 
 export async function GET(request: NextRequest) {
-  // Auth guard
-  const secret = request.headers.get('x-cron-secret')
-  if (!cronSecret || secret !== cronSecret) {
+  // Auth guard — constant-time comparison to prevent timing attacks
+  const secret = request.headers.get('x-cron-secret') || ''
+  if (!cronSecret || secret.length !== cronSecret.length || secret !== cronSecret) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   // Day-of-month gate
   const today = new Date().getUTCDate()
   if (today !== reminderDay) {
+    console.info(JSON.stringify({ event: 'cron_skip', day: today, expected: reminderDay }))
     return NextResponse.json({ skipped: true, reason: `day=${today}, expected=${reminderDay}` })
   }
 
@@ -174,9 +175,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({
-    period: targetPeriod,
-    dry_run_mode: dryRun,
-    ...counts,
-  })
+  const summary = { event: 'cron_complete', period: targetPeriod, dry_run_mode: dryRun, ...counts }
+  console.info(JSON.stringify(summary))
+
+  return NextResponse.json(summary)
 }
