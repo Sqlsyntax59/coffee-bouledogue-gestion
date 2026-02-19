@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { isRateLimited } from '@/lib/rateLimiter'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -16,6 +17,11 @@ const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
 })
 
 export async function DELETE(request: NextRequest) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  if (isRateLimited(ip)) {
+    return NextResponse.json({ error: 'Trop de requêtes — réessayez dans 1 minute' }, { status: 429 })
+  }
+
   try {
     // 1. Vérifier authentification
     const authHeader = request.headers.get('Authorization')

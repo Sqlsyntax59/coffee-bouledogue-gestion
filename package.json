@@ -6,9 +6,11 @@
     "build": "next build",
     "start": "next start",
     "seed": "ts-node scripts/seed.ts",
-    "test:rls": "ts-node scripts/rls-tests.ts"
+    "test:rls": "ts-node scripts/rls-tests.ts",
+    "test:concurrency": "ts-node scripts/concurrency-tests.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.90.1",
     "dotenv": "^17.2.3",
     "next": "^15.1.6",
@@ -19,10 +21,10 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.7.0",
-    "ts-node": "^10.9.2",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "^3.4.17",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.0"
   }
 }

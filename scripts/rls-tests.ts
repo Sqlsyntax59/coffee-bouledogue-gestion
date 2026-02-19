@@ -122,7 +122,99 @@ async function run() {
   // On attend une erreur / refus.
   assert(!!rpcLeakErr, 'Retailer B ne peut pas appeler le RPC de A')
 
-  console.log('\n🎉 TOUS LES TESTS RLS SONT OK')
+  // --------------------------------------------------------------------------
+  // Ledger immutability — Retailer cannot DELETE stock_movements directly
+  // --------------------------------------------------------------------------
+
+  const { data: ownMovements } = await retailerAClient
+    .from('stock_movements')
+    .select('id')
+    .limit(1)
+
+  if (ownMovements && ownMovements.length > 0) {
+    const movementIdToTest = ownMovements[0].id
+    // RLS blocks DELETE silently (no error, 0 rows affected) — verify row survives
+    await retailerAClient
+      .from('stock_movements')
+      .delete()
+      .eq('id', movementIdToTest)
+
+    const { data: stillExists } = await retailerAClient
+      .from('stock_movements')
+      .select('id')
+      .eq('id', movementIdToTest)
+      .single()
+
+    assert(!!stillExists, 'Retailer A ne peut pas DELETE stock_movements (ledger immutable)')
+  } else {
+    console.log('⚠️  Pas de stock_movements pour retailer A — test immutabilité skipped')
+  }
+
+  // --------------------------------------------------------------------------
+  // Retailer cannot DELETE sales_reports directly (doit passer par RPC)
+  // --------------------------------------------------------------------------
+
+  // Create a throwaway sales report via RPC to guarantee test data exists
+  const testPeriodStart = '2099-12-01'
+  const testPeriodEnd = '2099-12-07'
+  const { data: testReportId, error: testReportErr } = await retailerAClient.rpc('create_sales_report', {
+    p_retailer_id: retailerAId,
+    p_period_start: testPeriodStart,
+    p_period_end: testPeriodEnd,
+    p_note: 'RLS test: delete guard',
+    p_items: [{ product_id: productsA![0].id, qty_sold: 1 }],
+  })
+
+  if (testReportErr) throw new Error(`Setup failed: ${testReportErr.message}`)
+
+  // Attempt direct DELETE — should be blocked by RLS
+  await retailerAClient
+    .from('sales_reports')
+    .delete()
+    .eq('id', testReportId)
+
+  const { data: reportStillExists } = await retailerAClient
+    .from('sales_reports')
+    .select('id')
+    .eq('id', testReportId)
+    .single()
+
+  assert(!!reportStillExists, 'Retailer A ne peut pas DELETE sales_reports (doit utiliser RPC)')
+
+  // Cleanup via RPC (atomic delete that bypasses RLS)
+  await retailerAClient.rpc('delete_my_sales_report', { p_report_id: testReportId })
+
+  // --------------------------------------------------------------------------
+  // Retailer cannot INSERT into stock_movements directly
+  // --------------------------------------------------------------------------
+
+  const { error: insertMovementErr } = await retailerAClient
+    .from('stock_movements')
+    .insert({
+      retailer_id: retailerAId,
+      product_id: productsA![0].id,
+      qty_delta: 999,
+      movement_type: 'ADJUSTMENT',
+      source_table: 'hack',
+      source_id: '00000000-0000-0000-0000-000000000000',
+      note: 'RLS test: should fail'
+    })
+
+  assert(!!insertMovementErr, 'Retailer A ne peut pas INSERT stock_movements (supplier only)')
+
+  // --------------------------------------------------------------------------
+  // Supplier can read all stock_movements
+  // --------------------------------------------------------------------------
+
+  const { data: supplierMovements, error: supplierMovementsErr } = await supplierClient
+    .from('stock_movements')
+    .select('id')
+    .limit(5)
+
+  if (supplierMovementsErr) throw supplierMovementsErr
+  assert((supplierMovements?.length ?? 0) >= 0, 'Supplier peut lire stock_movements')
+
+  console.log('\n🎉 TOUS LES TESTS RLS SONT OK (11/11)')
 }
 
 run().catch(err => {

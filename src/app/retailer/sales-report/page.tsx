@@ -225,38 +225,12 @@ function SalesReportContent() {
     setMessage('')
 
     try {
-      console.log('Suppression rapport:', existingReport.id)
-
-      // Delete sales_report_items (cascade should handle this, but being explicit)
-      const { error: itemsError, count: itemsCount } = await supabase
-        .from('sales_report_items')
-        .delete()
-        .eq('report_id', existingReport.id)
-        .select()
-
-      if (itemsError) throw itemsError
-      console.log(`${itemsCount || 0} items supprimés`)
-
-      // Delete stock_movements linked to this report
-      const { error: movementsError, count: movementsCount } = await supabase
-        .from('stock_movements')
-        .delete()
-        .eq('source_table', 'sales_reports')
-        .eq('source_id', existingReport.id)
-        .select()
-
-      if (movementsError) throw movementsError
-      console.log(`${movementsCount || 0} mouvements supprimés`)
-
-      // Delete the report
-      const { error, count } = await supabase
-        .from('sales_reports')
-        .delete()
-        .eq('id', existingReport.id)
-        .select()
+      // Atomic deletion via RPC (stock_movements + items + report in one transaction)
+      const { error } = await supabase.rpc('delete_my_sales_report', {
+        p_report_id: existingReport.id,
+      })
 
       if (error) throw error
-      console.log(`${count || 0} rapport(s) supprimé(s)`)
 
       // Reset state immediately
       setExistingReport(null)
