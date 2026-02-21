@@ -11,7 +11,8 @@
     "test:concurrency": "ts-node scripts/concurrency-tests.ts",
     "cron:monthly-reminder": "ts-node scripts/trigger-cron.ts",
     "test:e2e": "npx playwright test",
-    "test:e2e:ui": "npx playwright test --ui"
+    "test:e2e:ui": "npx playwright test --ui",
+    "onboard": "ts-node scripts/onboard-retailer.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.39.0",
