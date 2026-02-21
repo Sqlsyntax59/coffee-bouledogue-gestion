@@ -76,7 +76,7 @@ function SalesReportContent() {
         .eq('retailer_id', retailerId)
         .eq('period_start', periodStart)
         .eq('period_end', periodEnd)
-        .single()
+        .maybeSingle()
 
       if (report) {
         setExistingReport(report)
