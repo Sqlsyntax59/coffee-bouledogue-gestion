@@ -6,6 +6,7 @@
     "build": "next build",
     "start": "next start",
     "seed": "ts-node scripts/seed.ts",
+    "seed:beta": "ts-node scripts/seed-beta.ts",
     "test:rls": "ts-node scripts/rls-tests.ts",
     "test:concurrency": "ts-node scripts/concurrency-tests.ts",
     "cron:monthly-reminder": "ts-node scripts/trigger-cron.ts"
