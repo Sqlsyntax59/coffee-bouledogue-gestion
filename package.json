@@ -9,7 +9,9 @@
     "seed:beta": "ts-node scripts/seed-beta.ts",
     "test:rls": "ts-node scripts/rls-tests.ts",
     "test:concurrency": "ts-node scripts/concurrency-tests.ts",
-    "cron:monthly-reminder": "ts-node scripts/trigger-cron.ts"
+    "cron:monthly-reminder": "ts-node scripts/trigger-cron.ts",
+    "test:e2e": "npx playwright test",
+    "test:e2e:ui": "npx playwright test --ui"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.39.0",
@@ -21,6 +23,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
