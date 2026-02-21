@@ -4,6 +4,7 @@ import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import AuthGuard from '@/components/AuthGuard'
 import NavSupplier from '@/components/NavSupplier'
+import HelpBubble from '@/components/HelpBubble'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
@@ -191,7 +192,10 @@ function ConsignmentsContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-6xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Livraisons</h1>
+          <div className="flex items-center">
+            <h1 className="text-2xl font-bold">Livraisons</h1>
+            <HelpBubble text="Workflow : DRAFT → POSTED → optionnel CANCELLED. Seul POSTED crédite le stock. Une annulation fait un reversal automatique." />
+          </div>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"

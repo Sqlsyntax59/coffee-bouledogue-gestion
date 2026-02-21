@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
 import NavSupplier from '@/components/NavSupplier'
+import HelpBubble from '@/components/HelpBubble'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
@@ -90,7 +91,10 @@ function SupplierContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Dashboard Fournisseur</h1>
+          <div className="flex items-center">
+            <h1 className="text-2xl font-bold">Dashboard Fournisseur</h1>
+            <HelpBubble text="Vue d'ensemble de tous les retailers : stocks actuels et statut des déclarations mensuelles." />
+          </div>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"

@@ -4,6 +4,7 @@ import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import AuthGuard from '@/components/AuthGuard'
 import NavSupplier from '@/components/NavSupplier'
+import HelpBubble from '@/components/HelpBubble'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
@@ -129,7 +130,10 @@ function ProductsContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Produits</h1>
+          <div className="flex items-center">
+            <h1 className="text-2xl font-bold">Produits</h1>
+            <HelpBubble text="Gérez le catalogue (SKU + nom). Désactivez un produit sans affecter l'historique. Suppression impossible si des mouvements existent." />
+          </div>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"
