@@ -2,8 +2,8 @@
 
 import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
+import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
 
@@ -121,35 +121,29 @@ function AdjustmentsContent() {
 
   if (loadingData) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-          <p className="text-sm text-gray-600">Chargement...</p>
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
+          <p className="text-sm text-gray-400">Chargement...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-2xl mx-auto bg-white p-6 rounded shadow">
+    <div className="min-h-screen p-4">
+      <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Ajustements (Casse/Perte)</h1>
           <button
             onClick={handleLogout}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-violet-400 hover:underline"
           >
             Déconnexion
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
-          <Link href="/retailer/stock" className="text-blue-600 hover:underline">Stock</Link>
-          <Link href="/retailer/sales-report" className="text-blue-600 hover:underline">Ventes</Link>
-          <Link href="/retailer/adjustments" className="text-blue-600 font-semibold">Ajustements</Link>
-          <Link href="/retailer/ledger" className="text-blue-600 hover:underline">Ledger</Link>
-          <Link href="/retailer" className="text-blue-600 hover:underline">Déclaration (Audit)</Link>
-        </nav>
+        <NavRetailer />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -204,7 +198,7 @@ function AdjustmentsContent() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+            className="w-full bg-violet-600 text-white py-2 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
           >
             {loading ? (
               <>

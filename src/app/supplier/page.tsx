@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
+import NavSupplier from '@/components/NavSupplier'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
@@ -86,26 +87,19 @@ function SupplierContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-5xl mx-auto bg-white p-6 rounded shadow">
+    <div className="min-h-screen p-4">
+      <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Dashboard Fournisseur</h1>
           <button
             onClick={handleLogout}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-violet-400 hover:underline"
           >
             Déconnexion
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
-          <Link href="/supplier" className="text-blue-600 font-semibold">Dashboard</Link>
-          <Link href="/supplier/retailers" className="text-blue-600 hover:underline">Retailers</Link>
-          <Link href="/supplier/products" className="text-blue-600 hover:underline">Produits</Link>
-          <Link href="/supplier/consignments" className="text-blue-600 hover:underline">Livraisons</Link>
-          <Link href="/supplier/stocks" className="text-blue-600 hover:underline">Stocks</Link>
-          <Link href="/supplier/export" className="text-blue-600 hover:underline">Export CSV</Link>
-        </nav>
+        <NavSupplier />
 
         <div className="mb-6">
           <label className="block text-sm font-medium mb-1">Période (déclarations mensuelles)</label>
@@ -123,8 +117,8 @@ function SupplierContent() {
 
           {loading && (
             <div className="text-center py-8">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-              <p className="text-sm text-gray-600">Chargement...</p>
+              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
+              <p className="text-sm text-gray-400">Chargement...</p>
             </div>
           )}
 
@@ -150,7 +144,7 @@ function SupplierContent() {
                         </span>
                         <Link
                           href={`/supplier/stocks/${r.id}`}
-                          className="text-xs text-blue-600 hover:underline ml-2"
+                          className="text-xs text-violet-400 hover:underline ml-2"
                         >
                           → Voir détail
                         </Link>
@@ -176,14 +170,14 @@ function SupplierContent() {
                   <div className="mt-3 pt-3 border-t flex gap-2 text-xs">
                     <Link
                       href={`/supplier/stocks/${r.id}`}
-                      className="text-blue-600 hover:underline"
+                      className="text-violet-400 hover:underline"
                     >
                       📊 Stock détaillé
                     </Link>
                     <span className="text-gray-300">|</span>
                     <Link
                       href={`/supplier/stocks/${r.id}/ledger`}
-                      className="text-blue-600 hover:underline"
+                      className="text-violet-400 hover:underline"
                     >
                       📖 Historique ledger
                     </Link>
@@ -195,11 +189,11 @@ function SupplierContent() {
         </div>
 
         {/* Info box */}
-        <div className="mt-6 bg-blue-50 border border-blue-200 rounded p-4">
-          <p className="text-sm text-blue-800">
+        <div className="mt-6 bg-violet-50 border border-violet-200 rounded p-4">
+          <p className="text-sm text-violet-800">
             <strong>ℹ️ Stock actuel :</strong> Calculé automatiquement depuis le système ledger (livraisons - ventes - ajustements).
           </p>
-          <p className="text-sm text-blue-800 mt-1">
+          <p className="text-sm text-violet-800 mt-1">
             <strong>📋 Déclaration mensuelle :</strong> Snapshot d'audit optionnel (legacy) pour comparer stock physique vs ledger.
           </p>
         </div>

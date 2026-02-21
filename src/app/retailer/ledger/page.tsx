@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
+import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
 
@@ -99,35 +99,29 @@ function LedgerContent() {
 
   if (loadingData && !retailerId) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-          <p className="text-sm text-gray-600">Chargement...</p>
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
+          <p className="text-sm text-gray-400">Chargement...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-4xl mx-auto bg-white p-6 rounded shadow">
+    <div className="min-h-screen p-4">
+      <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Mon Ledger</h1>
           <button
             onClick={handleLogout}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-violet-400 hover:underline"
           >
             Déconnexion
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
-          <Link href="/retailer/stock" className="text-blue-600 hover:underline">Stock</Link>
-          <Link href="/retailer/sales-report" className="text-blue-600 hover:underline">Ventes</Link>
-          <Link href="/retailer/adjustments" className="text-blue-600 hover:underline">Ajustements</Link>
-          <Link href="/retailer/ledger" className="text-blue-600 font-semibold">Ledger</Link>
-          <Link href="/retailer" className="text-blue-600 hover:underline">Déclaration (Audit)</Link>
-        </nav>
+        <NavRetailer />
 
         <div className="flex gap-4 mb-4 items-end flex-wrap">
           <div>
@@ -150,7 +144,7 @@ function LedgerContent() {
           </div>
           <button
             onClick={loadLedger}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+            className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700"
           >
             Filtrer
           </button>
@@ -158,8 +152,8 @@ function LedgerContent() {
 
         {loadingData ? (
           <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-            <p className="text-sm text-gray-600">Chargement...</p>
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
+            <p className="text-sm text-gray-400">Chargement...</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -168,7 +162,7 @@ function LedgerContent() {
             {movements.length > 0 && (
               <table className="w-full text-sm border-collapse">
                 <thead>
-                  <tr className="bg-gray-100">
+                  <tr className="bg-bd-card text-white">
                     <th className="border p-2 text-left">Date</th>
                     <th className="border p-2 text-left">SKU</th>
                     <th className="border p-2 text-left">Produit</th>

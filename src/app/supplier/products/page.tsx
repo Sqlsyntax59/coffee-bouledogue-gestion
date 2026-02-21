@@ -2,8 +2,8 @@
 
 import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
+import NavSupplier from '@/components/NavSupplier'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
@@ -116,36 +116,29 @@ function ProductsContent() {
 
   if (loadingData) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-          <p className="text-sm text-gray-600">Chargement...</p>
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
+          <p className="text-sm text-gray-400">Chargement...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-4xl mx-auto bg-white p-6 rounded shadow">
+    <div className="min-h-screen p-4">
+      <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Produits</h1>
           <button
             onClick={handleLogout}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-violet-400 hover:underline"
           >
             Déconnexion
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
-          <Link href="/supplier" className="text-blue-600 hover:underline">Dashboard</Link>
-          <Link href="/supplier/retailers" className="text-blue-600 hover:underline">Retailers</Link>
-          <Link href="/supplier/products" className="text-blue-600 font-semibold">Produits</Link>
-          <Link href="/supplier/consignments" className="text-blue-600 hover:underline">Livraisons</Link>
-          <Link href="/supplier/stocks" className="text-blue-600 hover:underline">Stocks</Link>
-          <Link href="/supplier/export" className="text-blue-600 hover:underline">Export CSV</Link>
-        </nav>
+        <NavSupplier />
 
         <form onSubmit={handleCreate} className="mb-6 space-y-2">
           <h2 className="font-semibold">Créer un produit</h2>
@@ -169,7 +162,7 @@ function ProductsContent() {
             <button
               type="submit"
               disabled={loading}
-              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+              className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
             >
               {loading ? (
                 <>
@@ -200,7 +193,7 @@ function ProductsContent() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => toggleActive(p.id, p.is_active)}
-                    className="text-sm text-blue-600 hover:underline"
+                    className="text-sm text-violet-400 hover:underline"
                   >
                     {p.is_active ? 'Désactiver' : 'Activer'}
                   </button>

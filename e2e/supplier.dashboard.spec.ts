@@ -6,8 +6,8 @@ test.describe('Supplier - Dashboard', () => {
 
     await expect(page.getByRole('heading', { name: 'Dashboard Fournisseur' })).toBeVisible({ timeout: 10_000 })
 
-    // At least one retailer visible (beta retailers exist)
-    await expect(page.getByText('Beta Retailer 1')).toBeVisible({ timeout: 10_000 })
+    // At least one retailer visible
+    await expect(page.getByText('chez gerald')).toBeVisible({ timeout: 10_000 })
   })
 
   test('nav links are present', async ({ page }) => {

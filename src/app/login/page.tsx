@@ -119,7 +119,7 @@ function LoginForm() {
   return (
     <div className="min-h-screen flex items-center justify-center">
       <div className="max-w-md w-full mx-4">
-        <div className="bg-white/90 backdrop-blur-sm p-8 rounded-xl shadow-2xl border border-gray-200/50">
+        <div className="bg-white/95 backdrop-blur-sm p-8 rounded-2xl shadow-2xl shadow-violet-500/20 border border-violet-200/30">
           {/* Logo */}
           <div className="flex justify-center mb-6">
             <Image
@@ -148,7 +148,7 @@ function LoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
                 />
               </div>
               <div>
@@ -158,7 +158,7 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
                 />
               </div>
 
@@ -169,7 +169,7 @@ function LoginForm() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    className="w-4 h-4 text-violet-400 border-gray-300 rounded focus:ring-violet-500"
                   />
                   <span className="ml-2 text-sm text-gray-700">Se souvenir de moi</span>
                 </label>
@@ -177,7 +177,7 @@ function LoginForm() {
                 <button
                   type="button"
                   onClick={() => setMode('forgot')}
-                  className="text-sm text-blue-600 hover:text-blue-700 hover:underline"
+                  className="text-sm text-violet-400 hover:text-violet-300 hover:underline"
                 >
                   Mot de passe oublié ?
                 </button>
@@ -192,7 +192,7 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-blue-500/30 transition-all"
+                className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
               >
                 {loading ? (
                   <>
@@ -219,7 +219,7 @@ function LoginForm() {
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
                   required
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
                   placeholder="votre@email.com"
                 />
               </div>
@@ -233,7 +233,7 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-blue-500/30 transition-all"
+                className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
               >
                 {loading ? 'Envoi...' : 'Envoyer le lien'}
               </button>
@@ -283,7 +283,7 @@ function LoginForm() {
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
                   minLength={6}
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
                   placeholder="Au moins 6 caractères"
                 />
               </div>
@@ -295,7 +295,7 @@ function LoginForm() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   minLength={6}
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
                   placeholder="Retapez le mot de passe"
                 />
               </div>
@@ -309,7 +309,7 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-blue-500/30 transition-all"
+                className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
               >
                 {loading ? (
                   <>
@@ -333,7 +333,7 @@ export default function LoginPage() {
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center">
         <div className="max-w-md w-full mx-4">
-          <div className="bg-white/90 backdrop-blur-sm p-8 rounded-xl shadow-2xl border border-gray-200/50">
+          <div className="bg-white/95 backdrop-blur-sm p-8 rounded-2xl shadow-2xl shadow-violet-500/20 border border-violet-200/30">
             <div className="flex justify-center mb-6">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             </div>

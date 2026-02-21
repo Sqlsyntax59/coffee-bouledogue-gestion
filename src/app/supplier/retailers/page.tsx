@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
+import NavSupplier from '@/components/NavSupplier'
 import Modal from '@/components/Modal'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
@@ -210,31 +210,24 @@ function RetailersContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-5xl mx-auto bg-white p-6 rounded shadow">
+    <div className="min-h-screen p-4">
+      <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Gestion Retailers</h1>
           <button
             onClick={handleLogout}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-violet-400 hover:underline"
           >
             Déconnexion
           </button>
         </div>
 
-        <nav className="flex gap-4 mb-6 text-sm flex-wrap">
-          <Link href="/supplier" className="text-blue-600 hover:underline">Dashboard</Link>
-          <Link href="/supplier/retailers" className="text-blue-600 font-semibold">Retailers</Link>
-          <Link href="/supplier/products" className="text-blue-600 hover:underline">Produits</Link>
-          <Link href="/supplier/consignments" className="text-blue-600 hover:underline">Livraisons</Link>
-          <Link href="/supplier/stocks" className="text-blue-600 hover:underline">Stocks</Link>
-          <Link href="/supplier/export" className="text-blue-600 hover:underline">Export CSV</Link>
-        </nav>
+        <NavSupplier />
 
         <div className="mb-6">
           <button
             onClick={openCreateModal}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+            className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700 transition-colors"
           >
             + Nouveau retailer
           </button>
@@ -242,8 +235,8 @@ function RetailersContent() {
 
         {loading && (
           <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            <p className="text-sm text-gray-600 mt-2">Chargement...</p>
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500"></div>
+            <p className="text-sm text-gray-400 mt-2">Chargement...</p>
           </div>
         )}
 
@@ -254,7 +247,7 @@ function RetailersContent() {
         {!loading && retailers.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-gray-50 border-b">
+              <thead className="bg-bd-card text-white border-b">
                 <tr>
                   <th className="text-left p-3 text-sm font-semibold">Nom</th>
                   <th className="text-left p-3 text-sm font-semibold">Adresse</th>
@@ -284,7 +277,7 @@ function RetailersContent() {
                     <td className="p-3 text-center">
                       <button
                         onClick={() => openEditModal(r)}
-                        className="text-sm text-blue-600 hover:underline"
+                        className="text-sm text-violet-400 hover:underline"
                       >
                         Éditer
                       </button>
@@ -313,7 +306,7 @@ function RetailersContent() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
             />
           </div>
 
@@ -323,7 +316,7 @@ function RetailersContent() {
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
             />
           </div>
 
@@ -333,7 +326,7 @@ function RetailersContent() {
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
             />
           </div>
 
@@ -343,7 +336,7 @@ function RetailersContent() {
               id="is_active"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="w-4 h-4 text-blue-600"
+              className="w-4 h-4 text-violet-600"
             />
             <label htmlFor="is_active" className="text-sm text-gray-700">
               Retailer actif
@@ -357,7 +350,7 @@ function RetailersContent() {
                 id="create_access"
                 checked={createAccess}
                 onChange={(e) => setCreateAccess(e.target.checked)}
-                className="w-4 h-4 text-blue-600"
+                className="w-4 h-4 text-violet-600"
               />
               <label htmlFor="create_access" className="text-sm font-medium text-gray-700">
                 Créer un accès retailer maintenant
@@ -365,7 +358,7 @@ function RetailersContent() {
             </div>
 
             {createAccess && (
-              <div className="space-y-4 pl-6 border-l-2 border-blue-200">
+              <div className="space-y-4 pl-6 border-l-2 border-violet-200">
                 <div>
                   <label className="block text-sm font-medium mb-1.5 text-gray-700">
                     Email <span className="text-red-600">*</span>
@@ -375,7 +368,7 @@ function RetailersContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required={createAccess}
-                    className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
                   />
                   <p className="text-xs text-gray-600 mt-1.5">
                     📧 Un email d'invitation sera envoyé à cette adresse
@@ -402,7 +395,7 @@ function RetailersContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
             >
               {submitting ? (
                 <>
@@ -433,7 +426,7 @@ function RetailersContent() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
             />
           </div>
 
@@ -443,7 +436,7 @@ function RetailersContent() {
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
             />
           </div>
 
@@ -453,7 +446,7 @@ function RetailersContent() {
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
             />
           </div>
 
@@ -474,7 +467,7 @@ function RetailersContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
             >
               {submitting ? (
                 <>
@@ -519,11 +512,11 @@ function RetailersContent() {
           </div>
 
           {successData?.access && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <p className="text-sm text-blue-800">
+            <div className="bg-violet-50 border border-violet-200 rounded-lg p-3">
+              <p className="text-sm text-violet-800">
                 ℹ️ <strong>Prochaines étapes :</strong>
               </p>
-              <ul className="text-sm text-blue-800 mt-2 space-y-1 list-disc list-inside">
+              <ul className="text-sm text-violet-800 mt-2 space-y-1 list-disc list-inside">
                 <li>Le retailer recevra un email avec un lien d'invitation</li>
                 <li>Il pourra définir son mot de passe via ce lien</li>
                 <li>Il pourra ensuite se connecter à l'application</li>
@@ -533,7 +526,7 @@ function RetailersContent() {
 
           <button
             onClick={() => setShowSuccess(false)}
-            className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="w-full px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700"
           >
             Fermer
           </button>

@@ -4,6 +4,8 @@
 
 body {
   position: relative;
+  background-color: #15132b;
+  min-height: 100vh;
 }
 
 body::before {
@@ -17,8 +19,8 @@ body::before {
   background-repeat: no-repeat;
   background-position: center center;
   background-size: 140vw auto;
-  opacity: 0.06;
+  opacity: 0.03;
   pointer-events: none;
-  z-index: 9999;
-  mix-blend-mode: multiply;
+  z-index: 0;
+  mix-blend-mode: screen;
 }

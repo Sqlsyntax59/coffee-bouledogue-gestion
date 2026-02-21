@@ -1,8 +1,8 @@
 import './globals.css'
 
 export const metadata = {
-  title: 'Gestion Stock MVP',
-  description: 'Depot Supervision',
+  title: 'Coffee BouleDogue CBD',
+  description: 'Supervision des dépôts',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

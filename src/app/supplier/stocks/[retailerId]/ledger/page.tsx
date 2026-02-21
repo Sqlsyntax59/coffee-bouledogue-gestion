@@ -93,21 +93,21 @@ function LedgerContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-6xl mx-auto bg-white p-6 rounded shadow">
+    <div className="min-h-screen p-4">
+      <div className="max-w-6xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Ledger: {retailer?.name}</h1>
           <button
             onClick={handleLogout}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-violet-400 hover:underline"
           >
             Déconnexion
           </button>
         </div>
 
         <nav className="flex gap-4 mb-6 text-sm">
-          <Link href="/supplier/stocks" className="text-blue-600 hover:underline">← Stocks</Link>
-          <Link href={`/supplier/stocks/${retailerId}`} className="text-blue-600 hover:underline">
+          <Link href="/supplier/stocks" className="text-violet-400 hover:underline">← Stocks</Link>
+          <Link href={`/supplier/stocks/${retailerId}`} className="text-violet-400 hover:underline">
             Stock actuel
           </Link>
         </nav>
@@ -133,7 +133,7 @@ function LedgerContent() {
           </div>
           <button
             onClick={loadLedger}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+            className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700"
           >
             Filtrer
           </button>
@@ -141,8 +141,8 @@ function LedgerContent() {
 
         {loadingData ? (
           <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-            <p className="text-sm text-gray-600">Chargement...</p>
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
+            <p className="text-sm text-gray-400">Chargement...</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -151,7 +151,7 @@ function LedgerContent() {
             {movements.length > 0 && (
               <table className="w-full text-sm border-collapse">
                 <thead>
-                  <tr className="bg-gray-100">
+                  <tr className="bg-bd-card text-white">
                     <th className="border p-2 text-left">Date</th>
                     <th className="border p-2 text-left">SKU</th>
                     <th className="border p-2 text-left">Produit</th>
