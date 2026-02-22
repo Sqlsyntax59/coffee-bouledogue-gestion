@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import AuthGuard from '@/components/AuthGuard'
 import NavSupplier from '@/components/NavSupplier'
-import HelpBubble from '@/components/HelpBubble'
 import Modal from '@/components/Modal'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
@@ -214,10 +213,7 @@ function RetailersContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center">
-            <h1 className="text-2xl font-bold">Gestion Retailers</h1>
-            <HelpBubble text="Gérez les accès des retailers. Préférez la désactivation à la suppression." />
-          </div>
+          <h1 className="text-2xl font-bold">Gestion Retailers</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"

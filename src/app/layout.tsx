@@ -1,4 +1,5 @@
 import './globals.css'
+import HelpBubble from '@/components/HelpBubble'
 
 export const metadata = {
   title: 'Coffee BouleDogue CBD',
@@ -10,6 +11,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr">
       <body>
         {children}
+        <HelpBubble />
       </body>
     </html>
   )

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
 import NavSupplier from '@/components/NavSupplier'
-import HelpBubble from '@/components/HelpBubble'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
@@ -78,10 +77,7 @@ function StocksContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center">
-            <h1 className="text-2xl font-bold">Stocks par Retailer</h1>
-            <HelpBubble text="Stock total par retailer actif. Cliquez pour voir le détail par produit ou accéder au ledger." />
-          </div>
+          <h1 className="text-2xl font-bold">Stocks par Retailer</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"

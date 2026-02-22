@@ -4,7 +4,6 @@ import { useState, useEffect, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import AuthGuard from '@/components/AuthGuard'
 import NavRetailer from '@/components/NavRetailer'
-import HelpBubble from '@/components/HelpBubble'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
 
@@ -272,10 +271,7 @@ function SalesReportContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center">
-            <h1 className="text-2xl font-bold">Déclaration Ventes Hebdomadaire</h1>
-            <HelpBubble text="Déclarez les quantités vendues par produit sur une période. Chaque période ne peut avoir qu'un seul rapport. La quantité vendue ne peut pas dépasser le stock disponible." />
-          </div>
+          <h1 className="text-2xl font-bold">Déclaration Ventes Hebdomadaire</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"

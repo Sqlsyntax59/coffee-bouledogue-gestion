@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
 import NavRetailer from '@/components/NavRetailer'
-import HelpBubble from '@/components/HelpBubble'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
 
@@ -146,10 +145,7 @@ function RetailerContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <div className="flex items-center">
-            <h1 className="text-2xl font-bold">Déclaration Mensuelle (Audit Snapshot)</h1>
-            <HelpBubble text="Snapshot mensuel optionnel pour comparer votre stock physique réel avec celui calculé par le système." />
-          </div>
+          <h1 className="text-2xl font-bold">Déclaration Mensuelle (Audit Snapshot)</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"
