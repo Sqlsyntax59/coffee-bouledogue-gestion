@@ -1,11 +1,17 @@
 'use client'
 
-import { useState, useEffect, FormEvent } from 'react'
+import { useState, useEffect, useRef, FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import AuthGuard from '@/components/AuthGuard'
 import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+function thumbUrl(path: string | null): string | null {
+  if (!path) return null
+  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`
+}
 
 export default function RetailerAdjustmentsPage() {
   return (
@@ -25,6 +31,19 @@ function AdjustmentsContent() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
 
   useEffect(() => {
     async function init() {
@@ -55,7 +74,7 @@ function AdjustmentsContent() {
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from('products')
-          .select('id, sku, name')
+          .select('id, sku, name, thumbnail_path')
           .in('id', productIds)
 
         const enriched = stockData?.map((s) => {
@@ -64,6 +83,7 @@ function AdjustmentsContent() {
             ...s,
             sku: product?.sku || '',
             name: product?.name || '',
+            thumbnail_path: product?.thumbnail_path || null,
           }
         })
 
@@ -146,21 +166,55 @@ function AdjustmentsContent() {
         <NavRetailer />
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+          <div ref={dropdownRef} className="relative">
             <label className="block text-sm font-medium mb-1">Produit</label>
-            <select
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              required
-              className="w-full border px-3 py-2 rounded"
+            <button
+              type="button"
+              onClick={() => setDropdownOpen(!dropdownOpen)}
+              className="w-full border px-3 py-2 rounded text-left flex items-center gap-2 bg-white"
             >
-              <option value="">-- Sélectionner --</option>
-              {stocks.map((s) => (
-                <option key={s.product_id} value={s.product_id}>
-                  {s.sku} - {s.name} (stock: {s.qty_on_hand})
-                </option>
-              ))}
-            </select>
+              {productId ? (() => {
+                const sel = stocks.find((s) => s.product_id === productId)
+                if (!sel) return '-- Sélectionner --'
+                return (
+                  <>
+                    <div className="w-6 h-6 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                      {sel.thumbnail_path ? (
+                        <img src={thumbUrl(sel.thumbnail_path)!} alt={sel.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-300">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-sm">{sel.sku} - {sel.name} (stock: {sel.qty_on_hand})</span>
+                  </>
+                )
+              })() : <span className="text-gray-400">-- Sélectionner --</span>}
+            </button>
+            {dropdownOpen && (
+              <div className="absolute z-10 w-full mt-1 bg-white border rounded shadow-lg max-h-60 overflow-y-auto">
+                {stocks.map((s) => (
+                  <button
+                    key={s.product_id}
+                    type="button"
+                    onClick={() => { setProductId(s.product_id); setDropdownOpen(false) }}
+                    className={`w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-violet-50 ${productId === s.product_id ? 'bg-violet-100' : ''}`}
+                  >
+                    <div className="w-7 h-7 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                      {s.thumbnail_path ? (
+                        <img src={thumbUrl(s.thumbnail_path)!} alt={s.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-300">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-sm">{s.sku} - {s.name} (stock: {s.qty_on_hand})</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>

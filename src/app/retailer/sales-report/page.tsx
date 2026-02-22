@@ -7,6 +7,12 @@ import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+function thumbUrl(path: string | null): string | null {
+  if (!path) return null
+  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`
+}
+
 export default function RetailerSalesReportPage() {
   return (
     <AuthGuard allowedRoles={['retailer']}>
@@ -120,7 +126,7 @@ function SalesReportContent() {
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from('products')
-          .select('id, sku, name')
+          .select('id, sku, name, thumbnail_path')
           .in('id', productIds)
 
         const enriched = stockData?.map((s) => {
@@ -129,6 +135,7 @@ function SalesReportContent() {
             ...s,
             sku: product?.sku || '',
             name: product?.name || '',
+            thumbnail_path: product?.thumbnail_path || null,
           }
         })
 
@@ -352,7 +359,16 @@ function SalesReportContent() {
             </p>
             {stocks.length === 0 && <p className="text-sm text-gray-600">Aucun produit en stock</p>}
             {stocks.map((s) => (
-              <div key={s.product_id} className="flex items-center gap-4 mb-2">
+              <div key={s.product_id} className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                  {s.thumbnail_path ? (
+                    <img src={thumbUrl(s.thumbnail_path)!} alt={s.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gray-300">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    </div>
+                  )}
+                </div>
                 <span className="flex-1 text-sm">
                   {s.sku} - {s.name}
                   <span className="text-xs text-gray-500 ml-2">(stock: {s.qty_on_hand})</span>
