@@ -7,6 +7,12 @@ import NavSupplier from '@/components/NavSupplier'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+function thumbUrl(path: string | null): string | null {
+  if (!path) return null
+  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`
+}
+
 export default function ConsignmentsPage() {
   return (
     <AuthGuard allowedRoles={['admin']}>
@@ -60,7 +66,7 @@ function ConsignmentsContent() {
         cancelled_at,
         cancel_reason,
         retailers(name),
-        consignment_items(qty_delivered, products(sku, name))
+        consignment_items(qty_delivered, products(sku, name, thumbnail_path))
       `)
       .order('delivered_at', { ascending: false })
       .limit(20)
@@ -244,8 +250,19 @@ function ConsignmentsContent() {
 
           <div>
             <h3 className="font-semibold mb-2">Produits livrés</h3>
-            {items.map((item, idx) => (
-              <div key={idx} className="flex gap-2 mb-2">
+            {items.map((item, idx) => {
+              const selectedProduct = products.find((p) => p.id === item.product_id)
+              return (
+              <div key={idx} className="flex gap-2 mb-2 items-center">
+                <div className="w-8 h-8 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                  {selectedProduct?.thumbnail_path ? (
+                    <img src={thumbUrl(selectedProduct.thumbnail_path)!} alt={selectedProduct.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gray-300">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    </div>
+                  )}
+                </div>
                 <select
                   value={item.product_id}
                   onChange={(e) => updateItem(idx, 'product_id', e.target.value)}
@@ -274,7 +291,8 @@ function ConsignmentsContent() {
                   Supprimer
                 </button>
               </div>
-            ))}
+              )
+            })}
             <button
               type="button"
               onClick={addItem}
@@ -347,10 +365,19 @@ function ConsignmentsContent() {
 
               <div className="mb-3">
                 <p className="text-sm font-medium mb-1">Produits:</p>
-                <ul className="text-sm">
+                <ul className="text-sm space-y-1">
                   {(c.consignment_items as any[]).map((item: any, idx: number) => (
-                    <li key={idx} className="text-gray-700">
-                      • {item.products.sku} - {item.products.name} × {item.qty_delivered}
+                    <li key={idx} className="flex items-center gap-2 text-gray-700">
+                      <div className="w-6 h-6 rounded bg-gray-100 overflow-hidden flex-shrink-0">
+                        {item.products.thumbnail_path ? (
+                          <img src={thumbUrl(item.products.thumbnail_path)!} alt={item.products.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-gray-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                          </div>
+                        )}
+                      </div>
+                      {item.products.sku} - {item.products.name} × {item.qty_delivered}
                     </li>
                   ))}
                 </ul>
