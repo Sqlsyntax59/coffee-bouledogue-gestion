@@ -127,7 +127,7 @@ function LoginForm() {
               alt="Logo"
               width={320}
               height={320}
-              className="w-80 h-80"
+              className="w-48 h-48 sm:w-64 sm:h-64"
             />
           </div>
 

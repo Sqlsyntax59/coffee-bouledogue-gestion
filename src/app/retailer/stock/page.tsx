@@ -103,24 +103,26 @@ function StockContent() {
         <div>
           <h2 className="font-semibold mb-2">Stock par produit (source: ledger)</h2>
           {stocks.length === 0 && <p className="text-sm text-gray-600">Aucun stock</p>}
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="bg-bd-card text-white">
-                <th className="border p-2 text-left">SKU</th>
-                <th className="border p-2 text-left">Produit</th>
-                <th className="border p-2 text-right">Quantité</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stocks.map((s) => (
-                <tr key={s.product_id}>
-                  <td className="border p-2">{s.sku}</td>
-                  <td className="border p-2">{s.name}</td>
-                  <td className="border p-2 text-right font-semibold">{s.qty_on_hand}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-bd-card text-white">
+                  <th className="border p-2 text-left">SKU</th>
+                  <th className="border p-2 text-left">Produit</th>
+                  <th className="border p-2 text-right">Quantité</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {stocks.map((s) => (
+                  <tr key={s.product_id}>
+                    <td className="border p-2">{s.sku}</td>
+                    <td className="border p-2">{s.name}</td>
+                    <td className="border p-2 text-right font-semibold">{s.qty_on_hand}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

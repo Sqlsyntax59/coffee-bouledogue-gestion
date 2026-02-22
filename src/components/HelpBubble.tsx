@@ -40,16 +40,16 @@ export default function HelpBubble() {
   if (!text) return null
 
   return (
-    <div ref={ref} className="fixed bottom-6 right-6 z-50">
+    <div ref={ref} className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
       <button
         onClick={() => setOpen(!open)}
-        className="w-12 h-12 rounded-full bg-violet-600 text-white text-xl font-bold hover:bg-violet-700 transition-colors shadow-lg shadow-violet-500/30"
+        className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-violet-600 text-white text-lg sm:text-xl font-bold hover:bg-violet-700 transition-colors shadow-lg shadow-violet-500/30"
         aria-label="Aide"
       >
         ?
       </button>
       {open && (
-        <div className="absolute bottom-14 right-0 w-80 bg-bd-card text-gray-200 text-sm rounded-lg shadow-lg shadow-violet-500/20 p-4 border border-violet-500/30">
+        <div className="absolute bottom-12 sm:bottom-14 right-0 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-bd-card text-gray-200 text-sm rounded-lg shadow-lg shadow-violet-500/20 p-3 sm:p-4 border border-violet-500/30">
           {text}
         </div>
       )}
