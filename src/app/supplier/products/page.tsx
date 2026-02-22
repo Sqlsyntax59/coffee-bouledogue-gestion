@@ -87,14 +87,14 @@ function ProductsContent() {
         await uploadThumbnail(data.id, file)
       }
 
-      setMessage('Produit cr\u00e9\u00e9 avec succ\u00e8s')
+      setMessage('Produit créé avec succès')
       setTimeout(() => setMessage(''), 3000)
       setSku('')
       setName('')
       if (fileRef.current) fileRef.current.value = ''
       loadProducts()
     } catch (err: any) {
-      setMessage(`Erreur: ${err.message || '\u00c9chec de la cr\u00e9ation'}`)
+      setMessage(`Erreur: ${err.message || 'Échec de la création'}`)
     } finally {
       setLoading(false)
     }
@@ -110,7 +110,7 @@ function ProductsContent() {
       setMessage('Upload en cours...')
       const path = await uploadThumbnail(productId, file)
       if (path) {
-        setMessage('Miniature mise \u00e0 jour')
+        setMessage('Miniature mise à jour')
         setTimeout(() => setMessage(''), 3000)
         loadProducts()
       }
@@ -128,14 +128,14 @@ function ProductsContent() {
   }
 
   async function handleDelete(id: string, sku: string) {
-    if (!confirm(`Voulez-vous vraiment supprimer le produit "${sku}" ?\n\nCette action est irr\u00e9versible et sera refus\u00e9e si du stock existe.`)) {
+    if (!confirm(`Voulez-vous vraiment supprimer le produit "${sku}" ?\n\nCette action est irréversible et sera refusée si du stock existe.`)) {
       return
     }
 
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.access_token) {
-        setMessage('Erreur: Session expir\u00e9e')
+        setMessage('Erreur: Session expirée')
         return
       }
 
@@ -151,15 +151,15 @@ function ProductsContent() {
       const result = await response.json()
 
       if (!response.ok) {
-        setMessage(`Erreur: ${result.error || '\u00c9chec de la suppression'}`)
+        setMessage(`Erreur: ${result.error || 'Échec de la suppression'}`)
         return
       }
 
-      setMessage('Produit supprim\u00e9 avec succ\u00e8s')
+      setMessage('Produit supprimé avec succès')
       setTimeout(() => setMessage(''), 3000)
       loadProducts()
     } catch (err: any) {
-      setMessage(`Erreur: ${err.message || '\u00c9chec de la suppression'}`)
+      setMessage(`Erreur: ${err.message || 'Échec de la suppression'}`)
     }
   }
 
@@ -188,14 +188,14 @@ function ProductsContent() {
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"
           >
-            D\u00e9connexion
+            Déconnexion
           </button>
         </div>
 
         <NavSupplier />
 
         <form onSubmit={handleCreate} className="mb-6 space-y-2">
-          <h2 className="font-semibold">Cr\u00e9er un produit</h2>
+          <h2 className="font-semibold">Créer un produit</h2>
           <div className="flex flex-wrap gap-2">
             <input
               type="text"
@@ -274,7 +274,7 @@ function ProductsContent() {
                     onClick={() => toggleActive(p.id, p.is_active)}
                     className="text-sm text-violet-400 hover:underline"
                   >
-                    {p.is_active ? 'D\u00e9sactiver' : 'Activer'}
+                    {p.is_active ? 'Désactiver' : 'Activer'}
                   </button>
                   <button
                     onClick={() => handleDelete(p.id, p.sku)}
