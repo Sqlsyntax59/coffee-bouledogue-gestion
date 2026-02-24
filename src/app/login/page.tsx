@@ -3,6 +3,7 @@
 import { useState, useEffect, FormEvent, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { signIn, updatePassword, requestPasswordReset } from '@/lib/auth'
+import { supabase } from '@/lib/supabaseClient'
 import Image from 'next/image'
 
 type LoginMode = 'login' | 'forgot' | 'recovery'
@@ -31,7 +32,7 @@ function LoginForm() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // Détection mode recovery au montage
+  // Détection mode recovery/invite au montage
   useEffect(() => {
     const type = searchParams.get('type')
     if (type === 'recovery' || type === 'invite') {
@@ -39,12 +40,18 @@ function LoginForm() {
       return
     }
 
+    // Hash-based flow (implicit): extract tokens and set session
     const hashParams = new URLSearchParams(window.location.hash.substring(1))
     const accessToken = hashParams.get('access_token')
+    const refreshToken = hashParams.get('refresh_token')
     const tokenType = hashParams.get('type')
 
     if (accessToken && (tokenType === 'recovery' || tokenType === 'invite')) {
       setMode('recovery')
+      // Establish session from hash tokens so updatePassword works
+      if (refreshToken) {
+        supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+      }
     }
   }, [searchParams])
 
