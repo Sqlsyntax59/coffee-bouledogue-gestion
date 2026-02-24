@@ -131,6 +131,9 @@ export async function POST(request: NextRequest) {
           data: {
             role: 'retailer',
             retailer_id: newRetailer.id,
+            retailer_name: newRetailer.name,
+            retailer_address: newRetailer.address || '',
+            retailer_phone: newRetailer.phone || '',
             created_via_admin: true
           },
           redirectTo: `${process.env.NEXT_PUBLIC_APP_URL || supabaseUrl}/auth/callback`
