@@ -31,12 +31,14 @@ function LoginForm() {
   // État global
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [sessionReady, setSessionReady] = useState(false)
 
   // Détection mode recovery/invite au montage
   useEffect(() => {
     const type = searchParams.get('type')
     if (type === 'recovery' || type === 'invite') {
       setMode('recovery')
+      setSessionReady(true)
       return
     }
 
@@ -49,9 +51,21 @@ function LoginForm() {
     if (accessToken && (tokenType === 'recovery' || tokenType === 'invite')) {
       setMode('recovery')
       // Establish session from hash tokens so updatePassword works
-      if (refreshToken) {
-        supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+      const initSession = async () => {
+        try {
+          if (refreshToken) {
+            await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+          } else {
+            // No refresh token — try setSession with empty string (Supabase will refresh)
+            await supabase.auth.setSession({ access_token: accessToken, refresh_token: '' })
+          }
+          setSessionReady(true)
+        } catch (err) {
+          console.error('Failed to set session from hash:', err)
+          setError('Session expirée — veuillez demander une nouvelle invitation')
+        }
       }
+      initSession()
     }
   }, [searchParams])
 
@@ -315,10 +329,15 @@ function LoginForm() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !sessionReady}
                 className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
               >
-                {loading ? (
+                {!sessionReady ? (
+                  <>
+                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    Préparation...
+                  </>
+                ) : loading ? (
                   <>
                     <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                     Enregistrement...
