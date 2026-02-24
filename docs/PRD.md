@@ -1,7 +1,7 @@
 # PRD — Depot Supervision MVP
-**Version**: 2.1
-**Statut**: Source de vérité (Implémentation complète + Auth Evolution v1.0.1)
-**Dernière mise à jour**: 2026-01-20
+**Version**: 2.2
+**Statut**: Source de vérité (MVP + Auth + Thumbnails + Export PDF)
+**Dernière mise à jour**: 2026-02-24
 
 ---
 
@@ -89,10 +89,17 @@ Le produit permet :
 - **CRUD complet** :
   - SKU (identifiant unique)
   - Nom du produit
+  - Miniature produit (image JPEG, compression client-side 512px max)
   - Status actif/inactif (toggle)
 - **Créer un produit** :
-  - Formulaire inline : SKU + nom
+  - Formulaire inline : SKU + nom + miniature (optionnelle)
   - Bouton "Ajouter"
+- **Miniature produit** :
+  - Upload via file input (formats image standard)
+  - Compression automatique côté client (Canvas API, JPEG 80%, 512px max)
+  - Stockage Supabase Storage bucket `product-images` (public read, supplier write)
+  - Clic sur miniature existante → changement d'image
+  - Affichée partout où un produit apparaît (supplier + retailer)
 - **Activer/Désactiver** :
   - Bouton toggle par produit
   - Produit inactif : ligne barrée (line-through)
@@ -141,17 +148,33 @@ Le produit permet :
   - Colonnes : date, produit, type, quantité, note
   - Vue lecture seule (immutabilité ledger)
 
-#### 6. Export CSV (`/supplier/export`)
+#### 6. Export (`/supplier/export`)
 - **Paramètres** :
   - Sélection retailer
   - Sélection période (YYYY-MM)
-- **Génération** :
+  - Type d'export : Détail (traçabilité) / Synthèse (résumé)
+  - Format : PDF / CSV
+- **Mode Détail (traçabilité)** :
+  - 1 ligne = 1 mouvement de stock
+  - Colonnes : date, heure, SKU, produit, type (traduit FR), quantité (+/-), note
+  - Query directe `stock_movements` avec join `products`
+  - Types traduits : Livraison, Vente, Ajustement, Annulation livraison
+- **Mode Synthèse (résumé)** :
+  - 1 ligne = 1 produit (agrégé sur la période)
+  - Colonnes : SKU, produit, livraisons, ventes, ajustements, delta net, stock fin
   - Appel RPC `ledger_statement_lines(retailer_id, period)`
-  - Colonnes : SKU, nom, delivered_in_period, sold_in_period, adjustments_in_period, net_delta, stock_end_period
-  - Téléchargement fichier CSV
+- **Format PDF** :
+  - Document A4 paysage stylé (branding violet Depot Supervision)
+  - En-tête : titre, nom retailer, période en français, date génération
+  - Tableau avec lignes alternées, badges colorés par type, quantités vert/rouge
+  - Ligne de totaux (mode détail)
+  - Généré via `window.print()` (zéro dépendance)
+- **Format CSV** :
+  - Téléchargement direct avec BOM UTF-8 (compatibilité Excel FR)
+  - Nom fichier inclut nom du retailer et période
 - **Usage** :
   - Données estimées (non contractuelles)
-  - Pour analyse et comptabilité interne
+  - Pour analyse, comptabilité interne et traçabilité
 
 ---
 
@@ -264,16 +287,21 @@ Le produit permet :
 - **Stock actuel** : `SUM(qty_delta)` groupé par (retailer_id, product_id)
 - **View** : `vw_current_stock` pour requêtes optimisées
 
-### Export CSV
-- **Colonnes** :
-  - product_id, sku, name
-  - delivered_in_period : livraisons dans la période
-  - sold_in_period : ventes déclarées dans la période
-  - adjustments_in_period : ajustements dans la période
-  - net_delta_in_period : delta net (delivered - sold + adjustments)
-  - stock_end_period : stock à la fin de la période
+### Export (Détail + Synthèse, PDF + CSV)
+- **Mode Détail** : date, heure, SKU, produit, type (FR), quantité, note
+- **Mode Synthèse** : SKU, produit, livraisons, ventes, ajustements, delta net, stock fin
+- **Format PDF** : A4 paysage, branding, badges colorés, totaux
+- **Format CSV** : BOM UTF-8, nom fichier avec retailer et période
 - **Données estimées** : Marqué comme non contractuel
-- **RPC** : `ledger_statement_lines(retailer_id, period TEXT)`
+- **RPC** : `ledger_statement_lines(retailer_id, period TEXT)` (mode synthèse)
+- **Query directe** : `stock_movements` + `products` (mode détail)
+
+### Miniatures Produits
+- **Stockage** : Supabase Storage bucket `product-images` (public read)
+- **Upload** : Compression client-side Canvas API (512px max, JPEG 80%)
+- **Chemin DB** : `products.thumbnail_path` (TEXT, nullable)
+- **Affichage** : Toutes les pages supplier et retailer où un produit apparaît
+- **Utilitaire** : `src/lib/imageUtils.ts` (compressImage)
 
 ---
 
@@ -289,7 +317,7 @@ Le produit permet :
 #### Tables principales
 - `profiles` : Mapping user ↔ role ↔ retailer
 - `retailers` : Buralistes (id, name, address, phone, is_active)
-- `products` : Produits CBD (id, sku, name, is_active)
+- `products` : Produits CBD (id, sku, name, is_active, thumbnail_path)
 - `consignments` : Livraisons (id, retailer_id, date, status, notes)
 - `consignment_items` : Lignes livraisons (id, consignment_id, product_id, qty_delivered)
 - `stock_movements` : **LEDGER** (id, retailer_id, product_id, qty_delta, movement_type, source_table, source_id, note, created_at)
@@ -358,10 +386,19 @@ Le produit permet :
 - ✅ Ledger immutable (pas d'UPDATE/DELETE direct sur stock_movements)
 - ✅ RLS testée et validée (11/11 tests pass)
 
-### Export CSV
-- ✅ Colonnes correspondent exactement aux calculs définis
+### Export
+- ✅ Mode détail : chaque mouvement avec date, heure, type et quantité
+- ✅ Mode synthèse : totaux agrégés par produit
+- ✅ Format PDF avec branding et mise en page professionnelle
+- ✅ Format CSV avec BOM UTF-8 pour Excel FR
 - ✅ Données cohérentes avec stock affiché dans l'app
 - ✅ Marqué comme "estimé" (non contractuel)
+
+### Miniatures Produits
+- ✅ Upload et compression côté client (Canvas API, 512px, JPEG 80%)
+- ✅ Stockage Supabase Storage (bucket public, write supplier-only)
+- ✅ Affichées sur toutes les pages supplier et retailer
+- ✅ Dropdown custom avec miniatures (page ajustements retailer)
 
 ---
 
@@ -401,6 +438,7 @@ Le produit permet :
 | 1.0 | 2026-01-01 | Version initiale |
 | 2.0 | 2026-01-18 | Mise à jour complète post-implémentation MVP :<br>- Ajout gestion retailers (CRUD + accès login)<br>- Ajout suppression produits avec protections<br>- Ajout système ledger (stock_movements)<br>- Ajout workflow consignments (DRAFT/POSTED/CANCELLED)<br>- Ajout suppression déclarations<br>- Ajout ajustements manuels<br>- Mise à jour tous les parcours avec détails implémentation |
 | 2.1 | 2026-01-20 | Auth Evolution v1.0.1 :<br>- Ajout système auth 3-modes (login/forgot/recovery)<br>- Ajout remember me checkbox (UI-only)<br>- Ajout forgot password par email<br>- Ajout password recovery depuis lien email<br>- Redirect retailers vers /retailer/stock au lieu de /retailer<br>- Messages d'erreur explicites<br>- Suspense boundary Next.js 15 |
+| 2.2 | 2026-02-24 | Thumbnails + Export enrichi :<br>- Miniatures produits (upload, compression, storage Supabase)<br>- Affichage miniatures sur toutes les pages supplier et retailer<br>- Export mode détail (traçabilité ligne par ligne)<br>- Export PDF (A4 paysage, branding, badges colorés)<br>- CSV avec BOM UTF-8 pour Excel FR<br>- Migration 0017 (thumbnail_path) + 0018 (storage policies) |
 
 ---
 

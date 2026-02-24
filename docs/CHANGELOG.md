@@ -6,6 +6,39 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.2.0] - 2026-02-24
+
+### Added
+- **Miniatures produits** : upload, compression et affichage sur toutes les pages
+  - `src/lib/imageUtils.ts` : compression client-side Canvas API (512px max, JPEG 80%)
+  - Supabase Storage bucket `product-images` (public read, supplier write)
+  - **Migration 0017** : ajout colonne `thumbnail_path TEXT` sur `products`
+  - **Migration 0018** : policies RLS storage (INSERT/UPDATE/DELETE supplier, SELECT public)
+  - Supplier : upload sur `/supplier/products`, affichage sur stocks et consignments
+  - Retailer : miniatures sur stock, sales-report, adjustments (dropdown custom), ledger, declaration
+- **Export détaillé (traçabilité)** : 1 ligne = 1 mouvement avec date, heure, SKU, produit, type (FR), quantité, note
+  - Query directe `stock_movements` avec join `products`
+  - Types traduits en français : Livraison, Vente, Ajustement, Annulation livraison
+- **Export PDF** : génération A4 paysage via `window.print()` (zéro dépendance)
+  - En-tête branding violet Depot Supervision + nom retailer + période en français
+  - Tableau avec lignes alternées, badges colorés par type, quantités vert/rouge
+  - Ligne de totaux en mode détail
+  - Pied de page "Document généré automatiquement"
+- **Sélecteur format** : toggle PDF / CSV sur page export
+- **Sélecteur type** : toggle Détail (traçabilité) / Synthèse (résumé) sur page export
+- **BOM UTF-8** ajouté aux exports CSV pour compatibilité Excel FR
+- **Nom fichier** enrichi : inclut nom du retailer et période
+
+### Fixed
+- **CI build** : ajout placeholder `SUPABASE_SERVICE_ROLE_KEY` dans `.github/workflows/ci.yml`
+- **Unicode escapes** : remplacement `\u00e9` par `é` dans `supplier/products/page.tsx`
+
+### Changed
+- Page export renommée de "Export CSV (Ledger)" à "Export"
+- Headers CSV synthèse traduits en français (sku, produit, livraisons, ventes, ajustements, delta_net, stock_fin)
+
+---
+
 ## [1.1.0] - 2026-02-19
 
 ### Added

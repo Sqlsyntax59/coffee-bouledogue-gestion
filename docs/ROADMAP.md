@@ -2,7 +2,7 @@
 
 **Projet**: Depot Supervision (GestionStock)
 **Stack**: Next.js 15 + Supabase + Vercel
-**Dernière mise à jour**: 2026-01-20
+**Dernière mise à jour**: 2026-02-24
 
 ---
 
@@ -186,16 +186,50 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 
 ---
 
-## 🔮 Future — v1.1 et au-delà (BACKLOG)
+## ✅ v1.2.0 — Thumbnails + Export PDF (DONE)
+**Date**: 2026-02-24
+**Statut**: ✅ LIVRÉ
 
-### v1.1 — Notifications et Améliorations UX
+### Fonctionnalités Livrées
+
+**Miniatures Produits**
+- ✅ Upload et compression client-side (Canvas API, 512px, JPEG 80%)
+- ✅ Supabase Storage bucket `product-images` (public read, supplier write)
+- ✅ Migration 0017 (thumbnail_path) + 0018 (storage policies)
+- ✅ Affichage sur toutes les pages supplier et retailer
+- ✅ Dropdown custom avec miniatures (page ajustements)
+
+**Export Enrichi**
+- ✅ Mode Détail : traçabilité ligne par ligne (date, heure, type, quantité, note)
+- ✅ Mode Synthèse : totaux agrégés par produit
+- ✅ Format PDF : A4 paysage, branding violet, badges colorés, totaux
+- ✅ Format CSV : BOM UTF-8, nom fichier avec retailer et période
+- ✅ Zéro dépendance ajoutée
+
+**CI/CD**
+- ✅ Fix CI : placeholder SUPABASE_SERVICE_ROLE_KEY
+- ✅ GitHub Actions actif sur push master
+
+**Corrections**
+- ✅ Fix unicode escapes (\u00e9 → é)
+
+### Métriques
+- Commits: 6
+- Migrations: 2 (0017, 0018)
+- Files modified/created: ~15
+- Build: passing
+
+---
+
+## 🔮 Future — v1.3 et au-delà (BACKLOG)
+
+### v1.3 — Monitoring et Graphiques
 **Statut**: 🔮 BACKLOG (non engagé)
 
 **Fonctionnalités Envisagées**
-- Notifications email (déclarations manquantes)
-- PWA manifest (app installable mobile)
 - Graphiques dashboard supplier (évolution stocks)
-- Prévisualisation export CSV avant téléchargement
+- Sentry error tracking production
+- Vercel Analytics ou Plausible
 - Logs d'audit (actions admin)
 
 **Priorité**: Medium
@@ -204,15 +238,12 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 
 ---
 
-### v1.2 — Tests et Monitoring
+### v1.4 — Tests Automatisés
 **Statut**: 🔮 BACKLOG (non engagé)
 
 **Fonctionnalités Envisagées**
 - Tests E2E Playwright automatisés
-- Sentry error tracking production
-- Vercel Analytics ou Plausible
 - Tests unitaires (Vitest)
-- CI/CD automatisé (GitHub Actions)
 
 **Priorité**: Medium
 **Estimation**: 1-2 semaines
@@ -298,5 +329,5 @@ Ce document est mis à jour :
 ---
 
 **Maintenu par** : Claude Code (Release Lead)
-**Dernière révision** : 2026-01-20
-**Prochaine révision** : Après beta interne (2026-02-04)
+**Dernière révision** : 2026-02-24
+**Prochaine révision** : Après retours utilisateurs

@@ -1,7 +1,7 @@
 # Project Status — Depot Supervision MVP
 
-**Date**: 2026-02-19 (updated)
-**Version**: 1.1.0
+**Date**: 2026-02-24 (updated)
+**Version**: 1.2.0
 **Build**: ✅ PASSING
 **Tests RLS**: ✅ 11/11 PASSING
 **Tests Concurrence**: ✅ 6/6 PASSING
@@ -26,23 +26,24 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |---------|--------|-------|
 | **Authentication** | ✅ Complete | 3-modes (login/forgot/recovery), remember me, emails Supabase |
 | **Supplier Dashboard** | ✅ Complete | Vue retailers + stock temps réel + alertes |
-| **Supplier - Products** | ✅ Complete | CRUD + active/inactive + suppression protégée |
+| **Supplier - Products** | ✅ Complete | CRUD + active/inactive + suppression protégée + miniatures |
 | **Supplier - Retailers** | ✅ Complete | CRUD + création accès login + toggle active/inactive |
-| **Supplier - Consignments** | ✅ Complete | Création livraisons + workflow DRAFT/POSTED/CANCELLED |
-| **Supplier - Stocks** | ✅ Complete | Vue par retailer + détail ledger movements |
-| **Supplier - Export CSV** | ✅ Complete | Export période par retailer via RPC `ledger_statement_lines` |
-| **Retailer Dashboard** | ✅ Complete | Vue stock restant + liens rapides |
-| **Retailer - Sales Report** | ✅ Complete | Déclaration mensuelle + validation anti-negative stock |
-| **Retailer - Stock** | ✅ Complete | Vue stock actuel (lecture seule) |
-| **Retailer - Ledger** | ✅ Complete | Historique mouvements (lecture seule) |
-| **Retailer - Adjustments** | ✅ Complete | Ajustements manuels stock (si autorisé) |
+| **Supplier - Consignments** | ✅ Complete | Workflow DRAFT/POSTED/CANCELLED + miniatures produits |
+| **Supplier - Stocks** | ✅ Complete | Vue par retailer + détail ledger + miniatures |
+| **Supplier - Export** | ✅ Complete | Mode détail/synthèse, format PDF/CSV, branding |
+| **Retailer Dashboard** | ✅ Complete | Vue stock restant + liens rapides + miniatures |
+| **Retailer - Sales Report** | ✅ Complete | Déclaration mensuelle + anti-negative + miniatures |
+| **Retailer - Stock** | ✅ Complete | Vue stock actuel (lecture seule) + miniatures |
+| **Retailer - Ledger** | ✅ Complete | Historique mouvements (lecture seule) + miniatures |
+| **Retailer - Adjustments** | ✅ Complete | Ajustements manuels + dropdown custom avec miniatures |
+| **Product Thumbnails** | ✅ Complete | Upload, compression client-side, Supabase Storage |
 | **RLS Policies** | ✅ Complete | Isolation supplier/retailer testée (11/11 tests pass) |
 | **Ledger System** | ✅ Complete | Single source of truth via stock_movements |
 | **Anti-Negative Stock** | ✅ Complete | Validé dans RPC create_sales_report + create_adjustment |
 | **Logo/Branding** | ✅ Complete | Watermark global + logo agrandi page login |
 | **Monthly Reminder** | ✅ Complete | Cron Vercel daily 06:00 UTC, idempotence UNIQUE, DRY_RUN/Resend |
 | **Sentry Monitoring** | ⚙️ Prepared | @sentry/nextjs installé, configs prêtes, activé avec SENTRY_DSN |
-| **CI/CD** | ⚙️ Prepared | GitHub Actions ci.yml (install + build + lint) |
+| **CI/CD** | ✅ Active | GitHub Actions ci.yml (install + build + lint) |
 
 ---
 
@@ -52,7 +53,7 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 |-----------|--------|---------|
 | **Build** | ✅ Pass | `npm run build` — 0 errors, 0 warnings |
 | **TypeScript** | ✅ Pass | All types valid |
-| **Migrations** | ✅ Complete | 16 migrations appliquées et testées |
+| **Migrations** | ✅ Complete | 18 migrations appliquées et testées |
 | **Seed Data** | ✅ Available | `npm run seed` fonctionne |
 | **RLS Tests** | ✅ Pass | `npm run test:rls` — 11/11 tests |
 | **Concurrency Tests** | ✅ Pass | `npm run test:concurrency` — 6/6 tests |
@@ -195,9 +196,9 @@ Le MVP est **fonctionnel et prêt pour beta** avec système auth complet (login/
 ### Ce qui pourrait être amélioré
 - Interface retailer : encore plus simplifiée (mobile-first)
 - ~~Notifications : alertes email pour déclarations manquantes~~ ✅ Implémenté (Sprint 2)
-- Export CSV : prévisualisation avant téléchargement
+- ~~Export CSV : prévisualisation avant téléchargement~~ ✅ Implémenté (Export détail/synthèse + PDF)
 - Tests E2E : automatiser les parcours utilisateurs
 
 ---
 
-**Last updated**: 2026-02-19 (Sprint 2 P1: monthly reminder cron, Sentry prep, CI prep) by Claude Code (Release Lead)
+**Last updated**: 2026-02-24 (v1.2.0: product thumbnails, export PDF/detail, CI active) by Claude Code (Release Lead)
