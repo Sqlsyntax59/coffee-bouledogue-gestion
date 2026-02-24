@@ -34,7 +34,7 @@ function LoginForm() {
   // Détection mode recovery au montage
   useEffect(() => {
     const type = searchParams.get('type')
-    if (type === 'recovery') {
+    if (type === 'recovery' || type === 'invite') {
       setMode('recovery')
       return
     }
@@ -43,7 +43,7 @@ function LoginForm() {
     const accessToken = hashParams.get('access_token')
     const tokenType = hashParams.get('type')
 
-    if (accessToken && tokenType === 'recovery') {
+    if (accessToken && (tokenType === 'recovery' || tokenType === 'invite')) {
       setMode('recovery')
     }
   }, [searchParams])
