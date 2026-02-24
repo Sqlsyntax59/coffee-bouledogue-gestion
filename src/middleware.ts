@@ -40,7 +40,9 @@ export async function middleware(request: NextRequest) {
   }
 
   // Authenticated users on /login → redirect to appropriate dashboard
-  if (user && pathname === '/login') {
+  // Skip redirect if URL has hash-related params (invite/recovery flow)
+  const hasAuthCode = request.nextUrl.searchParams.has('code') || request.nextUrl.searchParams.has('type')
+  if (user && pathname === '/login' && !hasAuthCode) {
     const url = request.nextUrl.clone()
     // Default to retailer; AuthGuard handles role-based routing client-side
     url.pathname = '/retailer/stock'

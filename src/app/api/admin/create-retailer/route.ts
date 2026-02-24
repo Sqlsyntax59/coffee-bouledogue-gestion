@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
             retailer_phone: newRetailer.phone || '',
             created_via_admin: true
           },
-          redirectTo: `${process.env.NEXT_PUBLIC_APP_URL || supabaseUrl}/login`
+          redirectTo: `${request.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || 'https://gestionstock-staging.vercel.app'}/login`
         }
       )
 
