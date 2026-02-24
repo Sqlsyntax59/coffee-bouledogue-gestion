@@ -131,7 +131,10 @@ function ExportContent() {
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 11px; color: #1a1a2e; }
   .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 3px solid #7c3aed; }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-logo { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #7c3aed; }
   .header h1 { font-size: 18px; color: #7c3aed; margin-bottom: 2px; }
+  .header .brand-sub { font-size: 9px; color: #f59e0b; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; margin-bottom: 2px; }
   .header h2 { font-size: 14px; font-weight: 400; color: #444; }
   .header .meta { text-align: right; font-size: 10px; color: #888; }
   .header .meta b { color: #333; }
@@ -156,9 +159,13 @@ function ExportContent() {
 </head>
 <body>
   <div class="header">
-    <div>
-      <h1>DEPOT SUPERVISION</h1>
-      <h2>${title} — ${retailerName}</h2>
+    <div class="header-left">
+      <img src="/icon-192.png" alt="Logo" class="header-logo" />
+      <div>
+        <h1><span style="color:#84cc16">COFFEE</span> BOULEDOGUE</h1>
+        <div class="brand-sub">&#9679; CBD &#9679;</div>
+        <h2>${title} — ${retailerName}</h2>
+      </div>
     </div>
     <div class="meta">
       <div>Période : <b>${periodLabel}</b></div>
@@ -170,7 +177,7 @@ function ExportContent() {
     <tbody>${tableBody}</tbody>
   </table>
   ${summaryHtml}
-  <div class="footer">Depot Supervision — Document généré automatiquement</div>
+  <div class="footer">Coffee BouleDogue CBD — Depot Supervision — Document généré automatiquement</div>
 </body>
 </html>`
   }
