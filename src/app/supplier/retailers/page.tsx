@@ -35,6 +35,9 @@ function RetailersContent() {
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deletingRetailer, setDeletingRetailer] = useState<any>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     loadRetailers()
@@ -201,6 +204,40 @@ function RetailersContent() {
       }
     } catch (err) {
       console.error('Toggle error:', err)
+    }
+  }
+
+  async function handleDelete() {
+    if (!deletingRetailer) return
+    setDeleting(true)
+    setError('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
+
+      const response = await fetch('/api/admin/delete-retailer', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ id: deletingRetailer.id })
+      })
+
+      const result = await response.json()
+      if (!response.ok) {
+        setError(result.error || 'Erreur lors de la suppression')
+        return
+      }
+
+      setShowDeleteConfirm(false)
+      setShowEditModal(false)
+      setDeletingRetailer(null)
+      await loadRetailers()
+    } catch (err: any) {
+      setError('Erreur de connexion au serveur')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -479,7 +516,67 @@ function RetailersContent() {
               )}
             </button>
           </div>
+
+          <div className="border-t pt-4 mt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setDeletingRetailer(editingRetailer)
+                setShowDeleteConfirm(true)
+              }}
+              className="w-full px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+            >
+              Supprimer ce retailer
+            </button>
+          </div>
         </form>
+      </Modal>
+
+      {/* Modal Confirmation Suppression */}
+      <Modal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        title="Confirmer la suppression"
+      >
+        <div className="space-y-4">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+            <p className="text-sm text-red-800">
+              Supprimer <strong>{deletingRetailer?.name}</strong> ? Cette action est irréversible.
+            </p>
+            <p className="text-xs text-red-600 mt-2">
+              Le compte utilisateur associé sera également supprimé.
+            </p>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+              <p className="text-red-700 text-sm">{error}</p>
+            </div>
+          )}
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => { setShowDeleteConfirm(false); setError('') }}
+              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+            >
+              Annuler
+            </button>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center justify-center"
+            >
+              {deleting ? (
+                <>
+                  <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Suppression...
+                </>
+              ) : (
+                'Supprimer'
+              )}
+            </button>
+          </div>
+        </div>
       </Modal>
 
       {/* Modal Success */}
