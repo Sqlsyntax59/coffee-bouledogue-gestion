@@ -23,6 +23,8 @@ function ExportContent() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
+  const [mode, setMode] = useState<'detail' | 'summary'>('detail')
+  const [format, setFormat] = useState<'csv' | 'pdf'>('pdf')
 
   useEffect(() => {
     async function load() {
@@ -43,6 +45,173 @@ function ExportContent() {
     setPeriod(`${yyyy}-${mm}`)
   }, [])
 
+  const movementLabels: Record<string, string> = {
+    CONSIGNMENT_POSTED: 'Livraison',
+    SALE: 'Vente',
+    ADJUSTMENT: 'Ajustement',
+    CONSIGNMENT_CANCELLED: 'Annulation livraison',
+  }
+
+  async function fetchData() {
+    const retailerName = retailers.find((r) => r.id === retailerId)?.name || retailerId
+    const periodStart = `${period}-01T00:00:00`
+    const periodEnd = new Date(new Date(periodStart).getFullYear(), new Date(periodStart).getMonth() + 1, 0, 23, 59, 59).toISOString()
+
+    if (mode === 'detail') {
+      const { data, error } = await supabase
+        .from('stock_movements')
+        .select('created_at, qty_delta, movement_type, note, products(sku, name)')
+        .eq('retailer_id', retailerId)
+        .gte('created_at', periodStart)
+        .lte('created_at', periodEnd)
+        .order('created_at', { ascending: true })
+      if (error) throw error
+      return { data, retailerName, type: 'detail' as const }
+    } else {
+      const { data, error } = await supabase.rpc('ledger_statement_lines', {
+        p_retailer_id: retailerId,
+        p_period: period,
+      })
+      if (error) throw error
+      return { data, retailerName, type: 'summary' as const }
+    }
+  }
+
+  function formatPeriodLabel(p: string) {
+    const [y, m] = p.split('-')
+    const months = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre']
+    return `${months[parseInt(m, 10) - 1]} ${y}`
+  }
+
+  function generatePdfHtml(result: any) {
+    const { data, retailerName, type } = result
+    const now = new Date()
+    const generatedAt = `${now.toLocaleDateString('fr-FR')} à ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    const periodLabel = formatPeriodLabel(period)
+    const title = type === 'detail' ? 'Relevé de mouvements' : 'Synthèse des stocks'
+
+    let tableHead = ''
+    let tableBody = ''
+    let summaryHtml = ''
+
+    if (type === 'detail') {
+      tableHead = '<tr><th>Date</th><th>Heure</th><th>SKU</th><th>Produit</th><th>Type</th><th class="r">Qté</th><th>Note</th></tr>'
+      let totalDelivered = 0, totalSold = 0, totalAdj = 0
+      tableBody = data.map((m: any) => {
+        const d = new Date(m.created_at)
+        const date = d.toLocaleDateString('fr-FR')
+        const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        const p = m.products as any
+        const label = movementLabels[m.movement_type] || m.movement_type
+        const qty = m.qty_delta
+        const qtyClass = qty > 0 ? 'pos' : qty < 0 ? 'neg' : ''
+        const qtyStr = qty > 0 ? `+${qty}` : `${qty}`
+        if (m.movement_type === 'CONSIGNMENT_POSTED') totalDelivered += qty
+        else if (m.movement_type === 'SALE') totalSold += Math.abs(qty)
+        else if (m.movement_type === 'ADJUSTMENT') totalAdj += qty
+        return `<tr><td>${date}</td><td>${heure}</td><td class="mono">${p?.sku || ''}</td><td>${p?.name || ''}</td><td><span class="badge ${m.movement_type.toLowerCase()}">${label}</span></td><td class="r ${qtyClass}">${qtyStr}</td><td class="note">${m.note || ''}</td></tr>`
+      }).join('')
+      summaryHtml = `<div class="summary"><span>Total mouvements : <b>${data.length}</b></span><span class="pos">Livraisons : <b>+${totalDelivered}</b></span><span class="neg">Ventes : <b>-${totalSold}</b></span><span>Ajustements : <b>${totalAdj >= 0 ? '+' : ''}${totalAdj}</b></span></div>`
+    } else {
+      tableHead = '<tr><th>SKU</th><th>Produit</th><th class="r">Livraisons</th><th class="r">Ventes</th><th class="r">Ajustements</th><th class="r">Delta net</th><th class="r">Stock fin</th></tr>'
+      tableBody = data.map((row: any) => {
+        const delta = row.net_delta_in_period
+        const deltaClass = delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''
+        return `<tr><td class="mono">${row.sku}</td><td>${row.name}</td><td class="r pos">${row.delivered_in_period}</td><td class="r neg">${row.sold_in_period}</td><td class="r">${row.adjustments_in_period}</td><td class="r ${deltaClass}">${delta >= 0 ? '+' : ''}${delta}</td><td class="r"><b>${row.stock_end_period}</b></td></tr>`
+      }).join('')
+    }
+
+    return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>${title} - ${retailerName} - ${periodLabel}</title>
+<style>
+  @page { size: landscape; margin: 15mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 11px; color: #1a1a2e; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 3px solid #7c3aed; }
+  .header h1 { font-size: 18px; color: #7c3aed; margin-bottom: 2px; }
+  .header h2 { font-size: 14px; font-weight: 400; color: #444; }
+  .header .meta { text-align: right; font-size: 10px; color: #888; }
+  .header .meta b { color: #333; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  th { background: #7c3aed; color: white; padding: 8px 10px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+  td { padding: 6px 10px; border-bottom: 1px solid #e5e7eb; }
+  tr:nth-child(even) { background: #f9f8ff; }
+  .r { text-align: right; }
+  .mono { font-family: 'Courier New', monospace; font-size: 10px; }
+  .pos { color: #16a34a; }
+  .neg { color: #dc2626; }
+  .note { font-size: 10px; color: #666; max-width: 200px; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 9px; font-weight: 600; }
+  .badge.consignment_posted { background: #dcfce7; color: #166534; }
+  .badge.sale { background: #fee2e2; color: #991b1b; }
+  .badge.adjustment { background: #fef3c7; color: #92400e; }
+  .badge.consignment_cancelled { background: #f3e8ff; color: #6b21a8; }
+  .summary { display: flex; gap: 24px; padding: 10px 14px; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 6px; font-size: 11px; }
+  .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #aaa; text-align: center; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>DEPOT SUPERVISION</h1>
+      <h2>${title} — ${retailerName}</h2>
+    </div>
+    <div class="meta">
+      <div>Période : <b>${periodLabel}</b></div>
+      <div>Généré le : <b>${generatedAt}</b></div>
+    </div>
+  </div>
+  <table>
+    <thead>${tableHead}</thead>
+    <tbody>${tableBody}</tbody>
+  </table>
+  ${summaryHtml}
+  <div class="footer">Depot Supervision — Document généré automatiquement</div>
+</body>
+</html>`
+  }
+
+  function downloadCsv(result: any) {
+    const { data, retailerName, type } = result
+    let csv = ''
+    let filename = ''
+
+    if (type === 'detail') {
+      const headers = ['date', 'heure', 'retailer', 'sku', 'produit', 'type', 'quantite', 'note']
+      const rows = data.map((m: any) => {
+        const d = new Date(m.created_at)
+        const date = d.toLocaleDateString('fr-FR')
+        const heure = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+        const p = m.products as any
+        return [date, heure, retailerName, p?.sku || '', p?.name || '', movementLabels[m.movement_type] || m.movement_type, m.qty_delta, m.note || '']
+          .map((v) => `"${v}"`).join(',')
+      })
+      csv = [headers.join(','), ...rows].join('\n')
+      filename = `mouvements_${retailerName.replace(/\s+/g, '_')}_${period}.csv`
+    } else {
+      const headers = ['sku', 'produit', 'livraisons', 'ventes', 'ajustements', 'delta_net', 'stock_fin']
+      const rows = data.map((row: any) =>
+        [row.sku, row.name, row.delivered_in_period, row.sold_in_period, row.adjustments_in_period, row.net_delta_in_period, row.stock_end_period]
+          .map((v) => `"${v ?? ''}"`)
+          .join(',')
+      )
+      csv = [headers.join(','), ...rows].join('\n')
+      filename = `synthese_${retailerName.replace(/\s+/g, '_')}_${period}.csv`
+    }
+
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function handleExport() {
     setMessage('')
     setLoading(true)
@@ -53,48 +222,35 @@ function ExportContent() {
     }
 
     try {
-      // Use new ledger-based RPC
-      const { data, error } = await supabase.rpc('ledger_statement_lines', {
-        p_retailer_id: retailerId,
-        p_period: period,
-      })
-
-      if (error) throw error
-
-      if (!data || data.length === 0) {
+      const result = await fetchData()
+      if (!result.data || result.data.length === 0) {
         setMessage('Aucune donnée disponible')
+        setLoading(false)
         return
       }
 
-      // Generate CSV with ledger columns
-      const headers = [
-        'sku',
-        'name',
-        'delivered_in_period',
-        'sold_in_period',
-        'adjustments_in_period',
-        'net_delta_in_period',
-        'stock_end_period'
-      ]
-      const rows = data.map((row: any) =>
-        headers.map((h) => `"${row[h] ?? ''}"`).join(',')
-      )
-      const csv = [headers.join(','), ...rows].join('\n')
+      if (format === 'pdf') {
+        const html = generatePdfHtml(result)
+        const printWindow = window.open('', '_blank')
+        if (!printWindow) {
+          setMessage('Popup bloquée — autorisez les popups pour ce site')
+          setLoading(false)
+          return
+        }
+        printWindow.document.write(html)
+        printWindow.document.close()
+        printWindow.onload = () => {
+          printWindow.print()
+        }
+      } else {
+        downloadCsv(result)
+      }
 
-      // Download
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `statement_${retailerId}_${period}.csv`
-      link.click()
-      URL.revokeObjectURL(url)
-
-      setMessage('✓ Export CSV réussi')
+      setMessage('Export réussi')
       setTimeout(() => setMessage(''), 3000)
     } catch (err: any) {
       console.error(err)
-      setMessage(`Erreur: ${err.message || 'Échec de l\'export'}`)
+      setMessage(`Erreur: ${err.message || 'Export échoué'}`)
     } finally {
       setLoading(false)
     }
@@ -120,7 +276,7 @@ function ExportContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Export CSV (Ledger)</h1>
+          <h1 className="text-2xl font-bold">Export</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"
@@ -129,15 +285,40 @@ function ExportContent() {
           </button>
         </div>
 
-        <div className="bg-violet-50 border border-violet-200 p-3 rounded mb-4">
-          <p className="text-sm text-violet-800">
-            ✓ Export basé sur le ledger (source de vérité). Inclut: livraisons, ventes, ajustements, stock fin de période.
-          </p>
-        </div>
-
         <NavSupplier />
 
         <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-2">Type d'export</label>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setMode('detail')}
+                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                  mode === 'detail'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                Détail (traçabilité)
+              </button>
+              <button
+                onClick={() => setMode('summary')}
+                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                  mode === 'summary'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                Synthèse (résumé)
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              {mode === 'detail'
+                ? 'Chaque mouvement avec date, heure, type et quantité'
+                : 'Totaux par produit : livraisons, ventes, ajustements, stock fin'}
+            </p>
+          </div>
+
           <div>
             <label className="block text-sm font-medium mb-1">Retailer</label>
             <select
@@ -163,8 +344,34 @@ function ExportContent() {
             />
           </div>
 
+          <div>
+            <label className="block text-sm font-medium mb-2">Format</label>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setFormat('pdf')}
+                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                  format === 'pdf'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                PDF
+              </button>
+              <button
+                onClick={() => setFormat('csv')}
+                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                  format === 'csv'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                CSV
+              </button>
+            </div>
+          </div>
+
           {message && (
-            <p className={`text-sm ${message.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>
+            <p className={`text-sm ${message.startsWith('E') ? 'text-red-600' : 'text-green-600'}`}>
               {message}
             </p>
           )}
@@ -180,7 +387,7 @@ function ExportContent() {
                 Export...
               </>
             ) : (
-              'Télécharger CSV'
+              format === 'pdf' ? 'Générer PDF' : 'Télécharger CSV'
             )}
           </button>
         </div>
