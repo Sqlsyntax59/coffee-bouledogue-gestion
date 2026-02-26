@@ -32,6 +32,8 @@ function LedgerContent() {
   const [loadingData, setLoadingData] = useState(true)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [page, setPage] = useState(0)
+  const PAGE_SIZE = 50
 
   useEffect(() => {
     // Default: last 30 days
@@ -44,8 +46,13 @@ function LedgerContent() {
 
   useEffect(() => {
     if (!dateFrom || !dateTo) return
-    loadLedger()
+    setPage(0)
   }, [retailerId, dateFrom, dateTo])
+
+  useEffect(() => {
+    if (!dateFrom || !dateTo) return
+    loadLedger()
+  }, [retailerId, dateFrom, dateTo, page])
 
   async function loadLedger() {
     setLoadingData(true)
@@ -66,7 +73,7 @@ function LedgerContent() {
         .gte('created_at', dateFrom)
         .lte('created_at', dateTo + 'T23:59:59')
         .order('created_at', { ascending: false })
-        .limit(200)
+        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
 
       if (error) throw error
 
@@ -153,7 +160,26 @@ function LedgerContent() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <h2 className="font-semibold mb-2">Mouvements ({movements.length})</h2>
+            <div className="flex justify-between items-center mb-2">
+              <h2 className="font-semibold">Mouvements ({movements.length})</h2>
+              <div className="flex gap-2 items-center">
+                <button
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  disabled={page === 0}
+                  className="px-3 py-1 text-sm border rounded disabled:opacity-30"
+                >
+                  ← Précédent
+                </button>
+                <span className="text-sm text-gray-600">Page {page + 1}</span>
+                <button
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={movements.length < PAGE_SIZE}
+                  className="px-3 py-1 text-sm border rounded disabled:opacity-30"
+                >
+                  Suivant →
+                </button>
+              </div>
+            </div>
             {movements.length === 0 && <p className="text-sm text-gray-600">Aucun mouvement</p>}
             {movements.length > 0 && (
               <table className="w-full text-sm border-collapse">

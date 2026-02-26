@@ -29,6 +29,8 @@ function ConsignmentsContent() {
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [cPage, setCPage] = useState(0)
+  const PAGE_SIZE = 20
 
   useEffect(() => {
     load()
@@ -48,7 +50,13 @@ function ConsignmentsContent() {
     }
   }
 
+  useEffect(() => {
+    if (!loadingData) loadConsignments()
+  }, [cPage])
+
   async function loadConsignments() {
+    const from = cPage * PAGE_SIZE
+    const to = from + PAGE_SIZE - 1
     const { data } = await supabase
       .from('consignments')
       .select(`
@@ -64,7 +72,7 @@ function ConsignmentsContent() {
         consignment_items(qty_delivered, products(sku, name, thumbnail_path))
       `)
       .order('delivered_at', { ascending: false })
-      .limit(20)
+      .range(from, to)
 
     setConsignments(data || [])
   }
@@ -113,6 +121,7 @@ function ConsignmentsContent() {
       setDeliveredAt('')
       setNote('')
       setItems([])
+      setCPage(0)
       await loadConsignments()
     } catch (err: any) {
       console.error(err)
@@ -318,6 +327,26 @@ function ConsignmentsContent() {
           {consignments.length === 0 && (
             <p className="text-sm text-gray-600">Aucune livraison</p>
           )}
+
+          <div className="flex justify-between items-center mb-4">
+            <span className="text-sm text-gray-600">Page {cPage + 1}</span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCPage((p) => Math.max(0, p - 1))}
+                disabled={cPage === 0}
+                className="px-3 py-1 text-sm border rounded disabled:opacity-30"
+              >
+                ← Précédent
+              </button>
+              <button
+                onClick={() => setCPage((p) => p + 1)}
+                disabled={consignments.length < PAGE_SIZE}
+                className="px-3 py-1 text-sm border rounded disabled:opacity-30"
+              >
+                Suivant →
+              </button>
+            </div>
+          </div>
 
           {consignments.map((c) => (
             <div key={c.id} className="border rounded p-4 mb-4">
