@@ -8,7 +8,6 @@ const links = [
   { href: '/retailer/sales-report', label: 'Ventes' },
   { href: '/retailer/adjustments', label: 'Ajustements' },
   { href: '/retailer/ledger', label: 'Ledger' },
-  { href: '/retailer', label: 'Déclaration (Audit)' },
 ]
 
 export default function NavRetailer() {
