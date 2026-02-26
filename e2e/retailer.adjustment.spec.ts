@@ -4,7 +4,7 @@ test.describe('Retailer - Adjustments', () => {
   test('form loads with products', async ({ page }) => {
     await page.goto('/retailer/adjustments')
 
-    await expect(page.getByRole('heading', { name: 'Ajustements' })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('heading', { name: 'Ajustements (Casse/Perte)' })).toBeVisible({ timeout: 10_000 })
 
     // Custom dropdown button (not a native select)
     const dropdown = page.locator('button', { hasText: 'Sélectionner' })
@@ -13,7 +13,7 @@ test.describe('Retailer - Adjustments', () => {
 
   test('submit adjustment', async ({ page }) => {
     await page.goto('/retailer/adjustments')
-    await expect(page.getByRole('heading', { name: 'Ajustements' })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('heading', { name: 'Ajustements (Casse/Perte)' })).toBeVisible({ timeout: 10_000 })
 
     // Open custom dropdown and select first product
     const dropdown = page.locator('button', { hasText: 'Sélectionner' })

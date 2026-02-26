@@ -39,12 +39,12 @@ function SalesReportContent() {
           await loadStock(profile.retailer_id)
         }
 
-        // Default: last week
+        // Default: previous full month
         const now = new Date()
-        const weekAgo = new Date()
-        weekAgo.setDate(weekAgo.getDate() - 7)
-        setPeriodStart(weekAgo.toISOString().split('T')[0])
-        setPeriodEnd(now.toISOString().split('T')[0])
+        const firstDayPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+        const lastDayPrev = new Date(now.getFullYear(), now.getMonth(), 0)
+        setPeriodStart(firstDayPrev.toISOString().split('T')[0])
+        setPeriodEnd(lastDayPrev.toISOString().split('T')[0])
       } catch (err) {
         console.error(err)
       } finally {
@@ -273,7 +273,7 @@ function SalesReportContent() {
     <div className="min-h-screen p-4">
       <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Déclaration Ventes Hebdomadaire</h1>
+          <h1 className="text-2xl font-bold">Déclaration Ventes Mensuelle</h1>
           <button
             onClick={handleLogout}
             className="text-sm text-violet-400 hover:underline"

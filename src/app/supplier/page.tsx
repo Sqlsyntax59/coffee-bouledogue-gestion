@@ -20,6 +20,7 @@ function SupplierContent() {
   const router = useRouter()
   const [retailers, setRetailers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [missingReports, setMissingReports] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     loadRetailers()
@@ -55,6 +56,20 @@ function SupplierContent() {
       }))
 
       setRetailers(enriched || [])
+
+      // Check missing monthly reports (previous month)
+      const now = new Date()
+      const firstDayPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const firstDayCurrent = new Date(now.getFullYear(), now.getMonth(), 1)
+      const { data: reports } = await supabase
+        .from('sales_reports')
+        .select('retailer_id')
+        .gte('period_start', firstDayPrev.toISOString().split('T')[0])
+        .lt('period_start', firstDayCurrent.toISOString().split('T')[0])
+
+      const reportedIds = new Set(reports?.map((r) => r.retailer_id) || [])
+      const activeIds = (data || []).map((r) => r.id)
+      setMissingReports(new Set(activeIds.filter((id) => !reportedIds.has(id))))
     } catch (err) {
       console.error(err)
     } finally {
@@ -82,6 +97,14 @@ function SupplierContent() {
 
         <NavSupplier />
 
+        {!loading && missingReports.size > 0 && (
+          <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4">
+            <p className="text-sm text-red-800 font-medium">
+              {missingReports.size} retailer{missingReports.size > 1 ? 's' : ''} n'{missingReports.size > 1 ? 'ont' : 'a'} pas soumis de déclaration le mois dernier.
+            </p>
+          </div>
+        )}
+
         <div>
           <h2 className="font-semibold text-lg mb-3">Retailers - Vue d'ensemble</h2>
 
@@ -102,7 +125,14 @@ function SupplierContent() {
                 <div key={r.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex-1">
-                      <h3 className="font-semibold text-lg">{r.name}</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-lg">{r.name}</h3>
+                        {missingReports.has(r.id) && (
+                          <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded-full font-medium">
+                            Déclaration manquante
+                          </span>
+                        )}
+                      </div>
 
                       {/* Stock Ledger (temps réel) */}
                       <div className="mt-2 flex items-center gap-2">

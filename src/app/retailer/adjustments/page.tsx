@@ -28,6 +28,8 @@ function AdjustmentsContent() {
   const [loadingData, setLoadingData] = useState(true)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const [history, setHistory] = useState<any[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -47,6 +49,7 @@ function AdjustmentsContent() {
         if (profile?.retailer_id) {
           setRetailerId(profile.retailer_id)
           await loadStock(profile.retailer_id)
+          await loadHistory(profile.retailer_id)
         }
       } catch (err) {
         console.error(err)
@@ -89,6 +92,36 @@ function AdjustmentsContent() {
     }
   }
 
+  async function loadHistory(rid: string) {
+    setHistoryLoading(true)
+    try {
+      const { data: mvts } = await supabase
+        .from('stock_movements')
+        .select('id, product_id, qty_delta, note, created_at')
+        .eq('retailer_id', rid)
+        .eq('movement_type', 'ADJUSTMENT')
+        .order('created_at', { ascending: false })
+        .limit(20)
+
+      const productIds = [...new Set(mvts?.map((m) => m.product_id) || [])]
+      const { data: products } = await supabase
+        .from('products')
+        .select('id, sku, name')
+        .in('id', productIds.length > 0 ? productIds : ['00000000-0000-0000-0000-000000000000'])
+
+      setHistory(
+        mvts?.map((m) => {
+          const p = products?.find((pr) => pr.id === m.product_id)
+          return { ...m, sku: p?.sku || '', productName: p?.name || '' }
+        }) || []
+      )
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setMessage('')
@@ -115,8 +148,9 @@ function AdjustmentsContent() {
       setProductId('')
       setQtyDelta(0)
       setReason('')
-      // Reload stock
+      // Reload stock + history
       await loadStock(retailerId)
+      await loadHistory(retailerId)
     } catch (err: any) {
       console.error(err)
       if (err.message?.includes('negative stock')) {
@@ -259,6 +293,39 @@ function AdjustmentsContent() {
             )}
           </button>
         </form>
+
+        {/* Historique ajustements */}
+        <div className="mt-8 pt-6 border-t">
+          <h2 className="font-semibold text-lg mb-3">Historique des ajustements</h2>
+          {historyLoading && <p className="text-sm text-gray-400">Chargement...</p>}
+          {!historyLoading && history.length === 0 && (
+            <p className="text-sm text-gray-600">Aucun ajustement enregistré</p>
+          )}
+          {!historyLoading && history.length > 0 && (
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-bd-card text-white">
+                  <th className="border p-2 text-left">Date</th>
+                  <th className="border p-2 text-left">Produit</th>
+                  <th className="border p-2 text-right">Delta</th>
+                  <th className="border p-2 text-left">Raison</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((h) => (
+                  <tr key={h.id}>
+                    <td className="border p-2">{new Date(h.created_at).toLocaleString('fr-FR')}</td>
+                    <td className="border p-2">{h.sku} - {h.productName}</td>
+                    <td className={`border p-2 text-right font-semibold ${h.qty_delta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {h.qty_delta >= 0 ? '+' : ''}{h.qty_delta}
+                    </td>
+                    <td className="border p-2 text-xs text-gray-600">{h.note || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
     </div>
   )

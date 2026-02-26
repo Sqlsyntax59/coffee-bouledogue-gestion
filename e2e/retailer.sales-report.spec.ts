@@ -4,7 +4,7 @@ test.describe('Retailer - Sales Report', () => {
   test('form loads with products', async ({ page }) => {
     await page.goto('/retailer/sales-report')
 
-    await expect(page.getByRole('heading', { name: 'Déclaration Ventes Hebdomadaire' })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('heading', { name: 'Déclaration Ventes Mensuelle' })).toBeVisible({ timeout: 10_000 })
 
     // Date inputs pre-filled
     const dateInputs = page.locator('input[type="date"]')
@@ -13,7 +13,7 @@ test.describe('Retailer - Sales Report', () => {
 
   test('submit sales report with future dates', async ({ page }) => {
     await page.goto('/retailer/sales-report')
-    await expect(page.getByRole('heading', { name: 'Déclaration Ventes Hebdomadaire' })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('heading', { name: 'Déclaration Ventes Mensuelle' })).toBeVisible({ timeout: 10_000 })
 
     // Use unique far-future dates
     const dateInputs = page.locator('input[type="date"]')
