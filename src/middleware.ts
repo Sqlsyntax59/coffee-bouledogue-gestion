@@ -39,13 +39,41 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  // Role-based route protection (server-side)
+  if (user && (pathname.startsWith('/supplier') || pathname.startsWith('/retailer'))) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('user_id', user.id)
+      .single()
+
+    const role = profile?.role
+
+    if (pathname.startsWith('/supplier') && role !== 'admin') {
+      const url = request.nextUrl.clone()
+      url.pathname = role === 'retailer' ? '/retailer/stock' : '/login'
+      return NextResponse.redirect(url)
+    }
+
+    if (pathname.startsWith('/retailer') && role !== 'retailer') {
+      const url = request.nextUrl.clone()
+      url.pathname = role === 'admin' ? '/supplier' : '/login'
+      return NextResponse.redirect(url)
+    }
+  }
+
   // Authenticated users on /login → redirect to appropriate dashboard
   // Skip redirect if URL has hash-related params (invite/recovery flow)
   const hasAuthCode = request.nextUrl.searchParams.has('code') || request.nextUrl.searchParams.has('type')
   if (user && pathname === '/login' && !hasAuthCode) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('user_id', user.id)
+      .single()
+
     const url = request.nextUrl.clone()
-    // Default to retailer; AuthGuard handles role-based routing client-side
-    url.pathname = '/retailer/stock'
+    url.pathname = profile?.role === 'admin' ? '/supplier' : '/retailer/stock'
     return NextResponse.redirect(url)
   }
 

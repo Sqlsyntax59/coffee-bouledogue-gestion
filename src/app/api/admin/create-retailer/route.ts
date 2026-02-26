@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
             retailer_phone: newRetailer.phone || '',
             created_via_admin: true
           },
-          redirectTo: `${request.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || 'https://gestionstock-staging.vercel.app'}/auth/callback?type=invite`
+          redirectTo: `${request.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || ''}/auth/callback?type=invite`
         }
       )
 

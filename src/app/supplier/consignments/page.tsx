@@ -94,26 +94,18 @@ function ConsignmentsContent() {
     }
 
     try {
-      const { data: consignment, error: cErr } = await supabase
-        .from('consignments')
-        .insert({
-          retailer_id: retailerId,
-          delivered_at: deliveredAt,
-          note: note || null,
-        })
-        .select()
-        .single()
-
-      if (cErr) throw cErr
-
       const itemsData = items.map((it) => ({
-        consignment_id: consignment.id,
         product_id: it.product_id,
         qty_delivered: it.qty,
       }))
 
-      const { error: iErr } = await supabase.from('consignment_items').insert(itemsData)
-      if (iErr) throw iErr
+      const { error: rpcErr } = await supabase.rpc('create_consignment', {
+        p_retailer_id: retailerId,
+        p_delivered_at: deliveredAt,
+        p_note: note || null,
+        p_items: itemsData,
+      })
+      if (rpcErr) throw rpcErr
 
       setMessage('✓ Livraison créée (DRAFT - cliquer "Poster" pour valider le stock)')
       setTimeout(() => setMessage(''), 5000)

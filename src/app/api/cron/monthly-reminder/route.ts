@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { timingSafeEqual } from 'crypto'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 const cronSecret = process.env.CRON_SECRET
 const resendApiKey = process.env.RESEND_API_KEY
 const reminderFromEmail = process.env.REMINDER_FROM_EMAIL || 'Depot Supervision <no-reply@example.com>'
-const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+function getAppUrl(): string {
+  const url = process.env.APP_URL || process.env.NEXT_PUBLIC_SITE_URL
+  if (!url) throw new Error('Missing APP_URL or NEXT_PUBLIC_SITE_URL env var')
+  return url
+}
 const reminderDay = parseInt(process.env.REMINDER_DAY_OF_MONTH || '4', 10)
 
 const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
@@ -50,7 +55,7 @@ async function sendEmail(to: string, retailerName: string, period: string): Prom
         <p>Bonjour <strong>${retailerName}</strong>,</p>
         <p>Nous n'avons pas encore reçu votre déclaration de ventes pour le mois de <strong>${monthLabel}</strong>.</p>
         <p>Merci de la soumettre dès que possible via votre espace :</p>
-        <p><a href="${appUrl}/retailer/sales-report" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">Faire ma déclaration</a></p>
+        <p><a href="${getAppUrl()}/retailer/sales-report" style="display:inline-block;padding:10px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">Faire ma déclaration</a></p>
         <p>Cordialement,<br/>Depot Supervision</p>
       `,
     }),
@@ -65,7 +70,8 @@ async function sendEmail(to: string, retailerName: string, period: string): Prom
 export async function GET(request: NextRequest) {
   // Auth guard — constant-time comparison to prevent timing attacks
   const secret = request.headers.get('x-cron-secret') || ''
-  if (!cronSecret || secret.length !== cronSecret.length || secret !== cronSecret) {
+  if (!cronSecret || secret.length !== cronSecret.length
+      || !timingSafeEqual(Buffer.from(secret), Buffer.from(cronSecret))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
