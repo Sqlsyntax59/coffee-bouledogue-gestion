@@ -6,21 +6,21 @@ test.describe('Retailer - Adjustments', () => {
 
     await expect(page.getByRole('heading', { name: 'Ajustements' })).toBeVisible({ timeout: 10_000 })
 
-    // Select with products
-    const select = page.locator('select')
-    await expect(select).toBeVisible()
-    const options = select.locator('option')
-    // At least default + 1 product
-    expect(await options.count()).toBeGreaterThan(1)
+    // Custom dropdown button (not a native select)
+    const dropdown = page.locator('button', { hasText: 'Sélectionner' })
+    await expect(dropdown).toBeVisible()
   })
 
   test('submit adjustment', async ({ page }) => {
     await page.goto('/retailer/adjustments')
     await expect(page.getByRole('heading', { name: 'Ajustements' })).toBeVisible({ timeout: 10_000 })
 
-    // Select first product (not the default "-- Sélectionner --")
-    const select = page.locator('select')
-    await select.selectOption({ index: 1 })
+    // Open custom dropdown and select first product
+    const dropdown = page.locator('button', { hasText: 'Sélectionner' })
+    await dropdown.click()
+    const firstOption = page.locator('.absolute.z-10 button').first()
+    await expect(firstOption).toBeVisible({ timeout: 5_000 })
+    await firstOption.click()
 
     // qty = -1
     await page.locator('input[type="number"]').fill('-1')
