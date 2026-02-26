@@ -126,6 +126,6 @@ export async function DELETE(request: NextRequest) {
 
   } catch (error: any) {
     console.error('Unexpected error:', error)
-    return NextResponse.json({ error: 'Erreur serveur inattendue: ' + error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Erreur serveur inattendue' }, { status: 500 })
   }
 }

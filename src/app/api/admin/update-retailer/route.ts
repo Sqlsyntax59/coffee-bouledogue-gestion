@@ -123,7 +123,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error: any) {
     console.error('Unexpected error:', error)
     return NextResponse.json(
-      { error: 'Erreur serveur inattendue: ' + error.message },
+      { error: 'Erreur serveur inattendue' },
       { status: 500 }
     )
   }

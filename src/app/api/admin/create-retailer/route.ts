@@ -122,8 +122,6 @@ export async function POST(request: NextRequest) {
 
     // 6. Créer l'accès si demandé
     if (createAccess && access) {
-      console.log('[DEBUG] Inviting user with email:', access.email)
-
       // Inviter l'utilisateur via Supabase Auth
       const { data: authData, error: authError } = await adminClient.auth.admin.inviteUserByEmail(
         access.email,
@@ -163,7 +161,6 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      console.log('[DEBUG] User invited successfully:', authData.user.id)
       authUserId = authData.user.id
       userEmail = authData.user.email!
 
@@ -206,7 +203,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Unexpected error:', error)
     return NextResponse.json(
-      { error: 'Erreur serveur inattendue: ' + error.message },
+      { error: 'Erreur serveur inattendue' },
       { status: 500 }
     )
   }

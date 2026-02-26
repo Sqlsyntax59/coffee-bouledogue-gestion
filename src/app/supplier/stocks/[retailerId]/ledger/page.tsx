@@ -7,6 +7,13 @@ import AuthGuard from '@/components/AuthGuard'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
 
+const movementLabels: Record<string, string> = {
+  'CONSIGNMENT_POSTED': 'Livraison',
+  'CONSIGNMENT_CANCELLED': 'Annulation livraison',
+  'SALE': 'Vente',
+  'ADJUSTMENT': 'Ajustement',
+}
+
 export default function RetailerLedgerPage() {
   return (
     <AuthGuard allowedRoles={['admin']}>
@@ -166,7 +173,7 @@ function LedgerContent() {
                       <td className="border p-2">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
                       <td className="border p-2">{m.sku}</td>
                       <td className="border p-2">{m.productName}</td>
-                      <td className="border p-2 text-xs">{m.movement_type}</td>
+                      <td className="border p-2 text-xs">{movementLabels[m.movement_type] || m.movement_type}</td>
                       <td className={`border p-2 text-right font-semibold ${m.qty_delta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                         {m.qty_delta >= 0 ? '+' : ''}{m.qty_delta}
                       </td>

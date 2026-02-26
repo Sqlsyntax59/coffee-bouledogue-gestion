@@ -33,19 +33,20 @@ function StocksContent() {
 
         if (rErr) throw rErr
 
-        // For each retailer, get total stock value
-        const enriched = await Promise.all(
-          (retailersList || []).map(async (r) => {
-            const { data: stock } = await supabase
-              .from('vw_current_stock')
-              .select('qty_on_hand')
-              .eq('retailer_id', r.id)
+        // Single query for all retailers stock
+        const { data: allStock } = await supabase
+          .from('vw_current_stock')
+          .select('retailer_id, qty_on_hand')
 
-            const totalQty = stock?.reduce((sum, s) => sum + (s.qty_on_hand || 0), 0) || 0
+        const stockMap = new Map<string, number>()
+        allStock?.forEach((s) => {
+          stockMap.set(s.retailer_id, (stockMap.get(s.retailer_id) || 0) + (s.qty_on_hand || 0))
+        })
 
-            return { ...r, totalQty }
-          })
-        )
+        const enriched = (retailersList || []).map((r) => ({
+          ...r,
+          totalQty: stockMap.get(r.id) || 0,
+        }))
 
         setRetailers(enriched)
       } catch (err) {

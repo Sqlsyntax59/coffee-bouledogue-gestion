@@ -15,6 +15,10 @@ export default function ExportPage() {
   )
 }
 
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;')
+}
+
 function ExportContent() {
   const router = useRouter()
   const [retailers, setRetailers] = useState<any[]>([])
@@ -109,7 +113,7 @@ function ExportContent() {
         if (m.movement_type === 'CONSIGNMENT_POSTED') totalDelivered += qty
         else if (m.movement_type === 'SALE') totalSold += Math.abs(qty)
         else if (m.movement_type === 'ADJUSTMENT') totalAdj += qty
-        return `<tr><td>${date}</td><td>${heure}</td><td class="mono">${p?.sku || ''}</td><td>${p?.name || ''}</td><td><span class="badge ${m.movement_type.toLowerCase()}">${label}</span></td><td class="r ${qtyClass}">${qtyStr}</td><td class="note">${m.note || ''}</td></tr>`
+        return `<tr><td>${date}</td><td>${heure}</td><td class="mono">${escapeHtml(p?.sku || '')}</td><td>${escapeHtml(p?.name || '')}</td><td><span class="badge ${escapeHtml(m.movement_type.toLowerCase())}">${escapeHtml(label)}</span></td><td class="r ${qtyClass}">${qtyStr}</td><td class="note">${escapeHtml(m.note || '')}</td></tr>`
       }).join('')
       summaryHtml = `<div class="summary"><span>Total mouvements : <b>${data.length}</b></span><span class="pos">Livraisons : <b>+${totalDelivered}</b></span><span class="neg">Ventes : <b>-${totalSold}</b></span><span>Ajustements : <b>${totalAdj >= 0 ? '+' : ''}${totalAdj}</b></span></div>`
     } else {
@@ -117,7 +121,7 @@ function ExportContent() {
       tableBody = data.map((row: any) => {
         const delta = row.net_delta_in_period
         const deltaClass = delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''
-        return `<tr><td class="mono">${row.sku}</td><td>${row.name}</td><td class="r pos">${row.delivered_in_period}</td><td class="r neg">${row.sold_in_period}</td><td class="r">${row.adjustments_in_period}</td><td class="r ${deltaClass}">${delta >= 0 ? '+' : ''}${delta}</td><td class="r"><b>${row.stock_end_period}</b></td></tr>`
+        return `<tr><td class="mono">${escapeHtml(row.sku)}</td><td>${escapeHtml(row.name)}</td><td class="r pos">${row.delivered_in_period}</td><td class="r neg">${row.sold_in_period}</td><td class="r">${row.adjustments_in_period}</td><td class="r ${deltaClass}">${delta >= 0 ? '+' : ''}${delta}</td><td class="r"><b>${row.stock_end_period}</b></td></tr>`
       }).join('')
     }
 
@@ -125,7 +129,7 @@ function ExportContent() {
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>${title} - ${retailerName} - ${periodLabel}</title>
+<title>${escapeHtml(title)} - ${escapeHtml(retailerName)} - ${escapeHtml(periodLabel)}</title>
 <style>
   @page { size: landscape; margin: 15mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -164,12 +168,12 @@ function ExportContent() {
       <div>
         <h1><span style="color:#84cc16">COFFEE</span> BOULEDOGUE</h1>
         <div class="brand-sub">&#9679; CBD &#9679;</div>
-        <h2>${title} — ${retailerName}</h2>
+        <h2>${escapeHtml(title)} — ${escapeHtml(retailerName)}</h2>
       </div>
     </div>
     <div class="meta">
-      <div>Période : <b>${periodLabel}</b></div>
-      <div>Généré le : <b>${generatedAt}</b></div>
+      <div>Période : <b>${escapeHtml(periodLabel)}</b></div>
+      <div>Généré le : <b>${escapeHtml(generatedAt)}</b></div>
     </div>
   </div>
   <table>

@@ -6,12 +6,7 @@ import AuthGuard from '@/components/AuthGuard'
 import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
-function thumbUrl(path: string | null): string | null {
-  if (!path) return null
-  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`
-}
+import { thumbUrl } from '@/lib/thumbUrl'
 
 export default function RetailerStockPage() {
   return (

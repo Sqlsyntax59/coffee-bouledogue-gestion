@@ -6,11 +6,13 @@ import AuthGuard from '@/components/AuthGuard'
 import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile, signOut } from '@/lib/auth'
+import { thumbUrl } from '@/lib/thumbUrl'
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
-function thumbUrl(path: string | null): string | null {
-  if (!path) return null
-  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`
+const movementLabels: Record<string, string> = {
+  'CONSIGNMENT_POSTED': 'Livraison',
+  'CONSIGNMENT_CANCELLED': 'Annulation livraison',
+  'SALE': 'Vente',
+  'ADJUSTMENT': 'Ajustement',
 }
 
 export default function RetailerLedgerPage() {
@@ -196,7 +198,7 @@ function LedgerContent() {
                       <td className="border p-2">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
                       <td className="border p-2">{m.sku}</td>
                       <td className="border p-2">{m.productName}</td>
-                      <td className="border p-2 text-xs">{m.movement_type}</td>
+                      <td className="border p-2 text-xs">{movementLabels[m.movement_type] || m.movement_type}</td>
                       <td className={`border p-2 text-right font-semibold ${m.qty_delta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                         {m.qty_delta >= 0 ? '+' : ''}{m.qty_delta}
                       </td>

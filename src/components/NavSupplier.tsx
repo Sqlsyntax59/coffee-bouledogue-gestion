@@ -9,7 +9,7 @@ const links = [
   { href: '/supplier/products', label: 'Produits' },
   { href: '/supplier/consignments', label: 'Livraisons' },
   { href: '/supplier/stocks', label: 'Stocks' },
-  { href: '/supplier/export', label: 'Export CSV' },
+  { href: '/supplier/export', label: 'Export' },
 ]
 
 export default function NavSupplier() {

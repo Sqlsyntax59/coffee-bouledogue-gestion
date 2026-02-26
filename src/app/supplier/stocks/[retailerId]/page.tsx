@@ -6,12 +6,7 @@ import Link from 'next/link'
 import AuthGuard from '@/components/AuthGuard'
 import { supabase } from '@/lib/supabaseClient'
 import { signOut } from '@/lib/auth'
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
-function thumbUrl(path: string | null): string | null {
-  if (!path) return null
-  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`
-}
+import { thumbUrl } from '@/lib/thumbUrl'
 
 export default function RetailerStockDetailPage() {
   return (

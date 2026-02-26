@@ -1,24 +1,17 @@
 import { supabase } from './supabaseClient'
 
 export async function getSession() {
-  const { data, error } = await supabase.auth.getSession()
-  // Auth session missing is not an error, just means user is not logged in
-  if (error && error.message !== 'Auth session missing!') {
+  const { data, error } = await supabase.auth.getUser()
+  if (error && error.message !== 'Auth session missing!' && (error as any).status !== 401) {
     throw error
   }
-  return data.session
+  return data.user ? { user: data.user } : null
 }
 
-export async function signIn(email: string, password: string, remember: boolean = false) {
+export async function signIn(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
-    options: {
-      // Remember me contrôle la durée de la session
-      // true = session longue durée (30 jours par défaut)
-      // false = session limitée (24h par défaut)
-      // Note: Supabase utilise toujours localStorage, mais avec TTL différent
-    }
   })
   if (error) throw error
   return data

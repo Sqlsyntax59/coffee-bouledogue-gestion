@@ -18,6 +18,6 @@ test.describe('Supplier - Dashboard', () => {
     await expect(page.getByRole('link', { name: 'Produits' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Livraisons' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Stocks' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Export CSV' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Export' })).toBeVisible()
   })
 })

@@ -18,8 +18,6 @@ function LoginForm() {
   // Champs login
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(false)
-
   // Champs forgot
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotSuccess, setForgotSuccess] = useState(false)
@@ -75,7 +73,7 @@ function LoginForm() {
     setError('')
     setLoading(true)
     try {
-      await signIn(email, password, rememberMe)
+      await signIn(email, password)
       // Petite pause pour laisser Supabase persister la session
       await new Promise(resolve => setTimeout(resolve, 100))
       router.push('/')
@@ -183,18 +181,7 @@ function LoginForm() {
                 />
               </div>
 
-              {/* Remember me */}
-              <div className="flex items-center justify-between">
-                <label className="flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 text-violet-400 border-gray-300 rounded focus:ring-violet-500"
-                  />
-                  <span className="ml-2 text-sm text-gray-700">Se souvenir de moi</span>
-                </label>
-
+              <div className="flex items-center justify-end">
                 <button
                   type="button"
                   onClick={() => setMode('forgot')}
