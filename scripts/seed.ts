@@ -55,7 +55,6 @@ const USERS = {
   retailerB: { email: 'retailerB@test.local' }
 }
 
-const PERIOD = '2025-01'
 const DELIVERY_DATE = '2025-01-10'
 
 // -----------------------------------------------------------------------------
@@ -173,59 +172,6 @@ async function ensureConsignmentItem(consignmentId: string, productId: string, q
   if (insErr) throw insErr
 }
 
-async function ensureDeclaration(retailerId: string) {
-  const { data: existing, error: selErr } = await admin
-    .from('stock_declarations')
-    .select('id,retailer_id,period')
-    .eq('retailer_id', retailerId)
-    .eq('period', PERIOD)
-    .limit(1)
-
-  if (selErr) throw selErr
-  if (existing && existing.length === 1) return existing[0]
-
-  const { data: created, error: insErr } = await admin
-    .from('stock_declarations')
-    .insert({
-      retailer_id: retailerId,
-      period: PERIOD,
-      submitted_at: new Date().toISOString()
-    })
-    .select('id,retailer_id,period')
-    .single()
-
-  if (insErr) throw insErr
-  return created
-}
-
-async function ensureDeclarationItem(declarationId: string, productId: string, onHand: number) {
-  const { data: existing, error: selErr } = await admin
-    .from('stock_declaration_items')
-    .select('id,declaration_id,product_id')
-    .eq('declaration_id', declarationId)
-    .eq('product_id', productId)
-    .limit(1)
-
-  if (selErr) throw selErr
-
-  if (existing && existing.length === 1) {
-    const { error: updErr } = await admin
-      .from('stock_declaration_items')
-      .update({ qty_on_hand: onHand })
-      .eq('id', existing[0].id)
-
-    if (updErr) throw updErr
-    return
-  }
-
-  const { error: insErr } = await admin.from('stock_declaration_items').insert({
-    declaration_id: declarationId,
-    product_id: productId,
-    qty_on_hand: onHand
-  })
-
-  if (insErr) throw insErr
-}
 
 // -----------------------------------------------------------------------------
 // SEED
@@ -261,11 +207,6 @@ async function run() {
   const consignment = await ensureConsignment(retailerA.id)
   await ensureConsignmentItem(consignment.id, flower.id, 100)
   await ensureConsignmentItem(consignment.id, resin.id, 50)
-
-  // 6) Stock declaration (Retailer A) + items
-  const declaration = await ensureDeclaration(retailerA.id)
-  await ensureDeclarationItem(declaration.id, flower.id, 60)
-  await ensureDeclarationItem(declaration.id, resin.id, 20)
 
   console.log('🌱 SEED — DONE')
 }

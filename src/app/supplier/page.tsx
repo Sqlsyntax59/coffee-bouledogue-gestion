@@ -18,21 +18,12 @@ export default function SupplierPage() {
 
 function SupplierContent() {
   const router = useRouter()
-  const [period, setPeriod] = useState('')
   const [retailers, setRetailers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const now = new Date()
-    const yyyy = now.getFullYear()
-    const mm = String(now.getMonth() + 1).padStart(2, '0')
-    setPeriod(`${yyyy}-${mm}`)
-  }, [])
-
-  useEffect(() => {
-    if (!period) return
     loadRetailers()
-  }, [period])
+  }, [])
 
   async function loadRetailers() {
     setLoading(true)
@@ -47,15 +38,6 @@ function SupplierContent() {
         return
       }
 
-      // Fetch declarations for this period
-      const { data: declarations } = await supabase
-        .from('stock_declarations')
-        .select('retailer_id, created_at')
-        .eq('period', period)
-
-      const declMap = new Map()
-      declarations?.forEach((d) => declMap.set(d.retailer_id, d))
-
       // Fetch current stock for all retailers (from ledger)
       const { data: stockData } = await supabase
         .from('vw_current_stock')
@@ -69,7 +51,6 @@ function SupplierContent() {
 
       const enriched = data?.map((r) => ({
         ...r,
-        declaration: declMap.get(r.id) || null,
         totalStock: stockMap.get(r.id) || 0,
       }))
 
@@ -100,17 +81,6 @@ function SupplierContent() {
         </div>
 
         <NavSupplier />
-
-        <div className="mb-6">
-          <label className="block text-sm font-medium mb-1">Période (déclarations mensuelles)</label>
-          <input
-            type="text"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            pattern="\d{4}-\d{2}"
-            className="border px-3 py-2 rounded"
-          />
-        </div>
 
         <div>
           <h2 className="font-semibold text-lg mb-3">Retailers - Vue d'ensemble</h2>
@@ -150,19 +120,6 @@ function SupplierContent() {
                         </Link>
                       </div>
 
-                      {/* Déclaration mensuelle (audit legacy) */}
-                      <div className="mt-1 text-sm">
-                        <span className="text-gray-600">Déclaration mensuelle ({period}):</span>
-                        {r.declaration ? (
-                          <span className="text-green-600 ml-2">
-                            ✓ Déclaré le {new Date(r.declaration.created_at).toLocaleDateString('fr-FR')}
-                          </span>
-                        ) : (
-                          <span className="text-orange-600 font-semibold ml-2">
-                            ⚠ Non déclaré (optionnel)
-                          </span>
-                        )}
-                      </div>
                     </div>
                   </div>
 
@@ -192,9 +149,6 @@ function SupplierContent() {
         <div className="mt-6 bg-violet-50 border border-violet-200 rounded p-4">
           <p className="text-sm text-violet-800">
             <strong>ℹ️ Stock actuel :</strong> Calculé automatiquement depuis le système ledger (livraisons - ventes - ajustements).
-          </p>
-          <p className="text-sm text-violet-800 mt-1">
-            <strong>📋 Déclaration mensuelle :</strong> Snapshot d'audit optionnel (legacy) pour comparer stock physique vs ledger.
           </p>
         </div>
       </div>
