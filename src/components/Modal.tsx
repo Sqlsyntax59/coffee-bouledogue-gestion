@@ -62,7 +62,7 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-canvas/75 backdrop-blur-sm animate-scrim-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -73,23 +73,25 @@ export default function Modal({ isOpen, onClose, title, children }: ModalProps) 
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl shadow-violet-500/20 max-w-2xl w-full max-h-[90vh] overflow-y-auto outline-none"
+        className="glass backdrop-blur-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto outline-none animate-dialog-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center p-6 border-b">
-          <h2 id={titleId} className="text-xl font-bold text-gray-800">{title}</h2>
+        {/* Amber filament along the top edge */}
+        <span aria-hidden="true" className="absolute top-0 left-8 right-8 h-px bg-gradient-to-r from-transparent via-amber to-transparent opacity-80" />
+        <div className="sticky top-0 z-10 flex justify-between items-center gap-4 px-5 sm:px-6 py-4 border-b border-metal/25 bg-surface/80 backdrop-blur-xl rounded-t-[20px]">
+          <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="btn btn-ghost w-10 h-10 min-h-0 px-0"
           >
-            <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           {children}
         </div>
       </div>
