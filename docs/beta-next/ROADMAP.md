@@ -18,7 +18,10 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 10. `fix/sales-report-success-message` — UX-05 (part de `chore/ci-node`).
 11. `chore/supabase-local-config` — config `supabase init` (part de `chore/ci-node`).
 12. `test/rls-after-0019` — mise à jour des tests RLS (part de `fix/rpc-create-consignment-guard`, donc après la branche 7).
-13. `docs/beta-next` — ces rapports.
+13. `fix/a11y-modal` — UX-02 (part de `chore/ci-node`).
+14. `fix/cancel-consignment-stock-guard` — BIZ-01, migration `0022` (part de `fix/rpc-create-consignment-guard`, donc après la branche 7).
+15. `docs/beta-next` — ces rapports.
+(`test/local-integration` regroupe tout, à des fins de test local ; ne pas merger.)
 
 ## Phase 1 — Bloquants bêta (P0/P1)
 
@@ -27,7 +30,7 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 | Appliquer `0021` sur le **staging**, tester, puis planifier la production | SEC-01 | accès Supabase staging | **oui** (migration) |
 | Vérifier côté Vercel que le cron s'exécute (logs) | OPS-01 | déploiement de la branche | oui |
 | Changer les mots de passe des comptes de test ; passer les e2e/scripts en variables d'env | SEC-02 | — | **oui** (comptes) |
-| Garde de stock négatif dans `cancel_consignment` | BIZ-01 | — | non |
+| Appliquer `0022` (garde de stock négatif à l'annulation) après `0021`, sur staging puis production | BIZ-01 | `0021` | **oui** (migration) |
 | Trancher la règle des ajustements positifs | BIZ-02 | — | **oui** (décision métier) |
 | Rejouer E2E + RLS + concurrence sur le **staging** (déjà verts en local) | TEST-01 | clés staging | oui |
 | Seed autonome (comptes, livraison postée, données attendues par les E2E) | TEST-02 | — | non |

@@ -10,7 +10,7 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [x] Statut LTS confirmé (24 et 26 en LTS au 2026-11-24 ; recommandation : 24)
 - [ ] Version Node du projet Vercel alignée sur 24
 - [x] Service Worker : pages authentifiées exclues du cache (SEC-08), vérifié en navigateur sur base locale (branche à merger)
-- [ ] Accessibilité : zoom autorisé (UX-01, branche à merger) ; `Modal` accessible (UX-02, non corrigé)
+- [x] Accessibilité : zoom autorisé (UX-01) et `Modal` accessible (UX-02, vérifié en navigateur) ; branches à merger. Lecteur d'écran non testé.
 - [x] Pas de débordement horizontal à 375 px sur 10 pages avec les données de seed (UX-04 non confirmé) ; à revérifier avec des tableaux remplis, sur appareil réel
 - [ ] Décision documentée sur les 5 vulnérabilités modérées Sentry/glob (proposition : accepter)
 
@@ -20,7 +20,8 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [ ] Mots de passe des comptes de test changés ; identifiants retirés des e2e/scripts/docs (SEC-02)
 - [ ] Ancien token GitHub révoqué, nouveau limité au dépôt
 - [ ] Décision BIZ-02 (ajustements positifs) prise
-- [ ] Garde stock négatif sur `cancel_consignment` (BIZ-01)
+- [x] Garde stock négatif sur `cancel_consignment` (BIZ-01) : migration `0022` écrite et validée sur base locale
+- [ ] Migration `0022` appliquée sur staging puis production, après `0021` (voir APPLY-0021.md)
 
 ## C. Tests
 - [x] `npm run test:e2e` — 16/16 sur **base locale** (après correctif UX-05 et jeu de données local)
