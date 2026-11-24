@@ -15,7 +15,10 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 7. `fix/rpc-create-consignment-guard` — SEC-01 : fichier de migration seulement.
 8. `fix/service-worker-static-cache` — SEC-08 (part de `chore/ci-node`).
 9. `fix/a11y-allow-zoom` — UX-01 (part de `chore/ci-node`).
-10. `docs/beta-next` — ces rapports.
+10. `fix/sales-report-success-message` — UX-05 (part de `chore/ci-node`).
+11. `chore/supabase-local-config` — config `supabase init` (part de `chore/ci-node`).
+12. `test/rls-after-0019` — mise à jour des tests RLS (part de `fix/rpc-create-consignment-guard`, donc après la branche 7).
+13. `docs/beta-next` — ces rapports.
 
 ## Phase 1 — Bloquants bêta (P0/P1)
 
@@ -26,7 +29,8 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 | Changer les mots de passe des comptes de test ; passer les e2e/scripts en variables d'env | SEC-02 | — | **oui** (comptes) |
 | Garde de stock négatif dans `cancel_consignment` | BIZ-01 | — | non |
 | Trancher la règle des ajustements positifs | BIZ-02 | — | **oui** (décision métier) |
-| Lancer E2E + RLS + concurrence sur staging | TEST-01 | clés staging ou Docker + Supabase CLI | oui |
+| Rejouer E2E + RLS + concurrence sur le **staging** (déjà verts en local) | TEST-01 | clés staging | oui |
+| Seed autonome (comptes, livraison postée, données attendues par les E2E) | TEST-02 | — | non |
 | Tester le Service Worker v2 dans un navigateur (hors ligne après déconnexion) | SEC-08 | merge de la branche | non |
 
 ## Phase 2 — Durcissement (P2)

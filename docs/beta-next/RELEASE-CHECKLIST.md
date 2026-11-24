@@ -22,10 +22,13 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [ ] Décision BIZ-02 (ajustements positifs) prise
 - [ ] Garde stock négatif sur `cancel_consignment` (BIZ-01)
 
-## C. Tests (staging uniquement)
-- [ ] `npm run test:e2e`
-- [ ] `npm run test:rls`
-- [ ] `npm run test:concurrency`
+## C. Tests
+- [x] `npm run test:e2e` — 16/16 sur **base locale** (après correctif UX-05 et jeu de données local)
+- [x] `npm run test:rls` — 14/14 sur **base locale**, migration 0021 appliquée
+- [x] `npm run test:concurrency` — 6/6 sur **base locale**
+- [x] SEC-01 reproduit avant `0021` (anon et détaillant autorisés) et refusé après, sur base locale
+- [ ] Mêmes suites sur le **staging** (Supabase réel, données réelles)
+- [ ] Seed autonome pour rejouer les E2E sans données de production (TEST-02)
 - [ ] Compte sans profil : `/login` accessible, pas de boucle
 - [ ] Invitation et réinitialisation de mot de passe bout en bout
 

@@ -19,6 +19,11 @@ Modifications préparées en branches, **non mergées**. Format : branche · com
 
 - `fix/service-worker-static-cache` · le Service Worker (v2) ne met plus en cache que les ressources statiques ; les pages authentifiées ne sont plus stockées. Non testé dans un navigateur. (SEC-08)
 - `fix/a11y-allow-zoom` · retrait de `maximumScale: 1` dans le viewport. (UX-01)
+- `fix/sales-report-success-message` · le message de succès (et de suppression) n'est plus écrasé par `checkExistingReport()` ; le minuteur de 3 s n'efface que son propre message. Validé par l'E2E `retailer.sales-report`. (UX-05)
+
+## Tests et outillage local
+- `test/rls-after-0019` · `scripts/rls-tests.ts` mis à jour (tables/RPC obsolètes remplacées par leurs équivalents ledger) + 3 assertions sur `create_consignment`. 14/14 sur base locale.
+- `chore/supabase-local-config` · `supabase/config.jsonc` et `supabase/.gitignore` issus de `supabase init`, pour `supabase start` en local.
 
 ## Documentation
 - `docs/beta-next` · ce dossier.

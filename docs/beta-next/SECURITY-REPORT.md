@@ -45,8 +45,9 @@ Scripts d'installation bloqués par npm (`allowScripts`) : `@sentry/cli` (postin
 
 ## 5. Base de données (RLS / RPC)
 
-- RLS activé sur toutes les tables lues ; isolation par `my_retailer_id()` ; `vw_current_stock` en `security_invoker`.
-- **Écart critique** : `create_consignment` sans garde (SEC-01). Migration `0021` prête, **non appliquée**.
+- RLS activé sur toutes les tables lues ; isolation par `my_retailer_id()` ; `vw_current_stock` en `security_invoker`. **Vérifié en exécution sur base locale** : un détaillant ne voit que ses propres lignes, ne peut ni insérer ni supprimer dans le ledger, ni supprimer un rapport hors RPC (14/14).
+- **Écart critique reproduit** : `create_consignment` sans garde (SEC-01). Sur base locale avant `0021`, un appel **anonyme** et un appel de détaillant créent une livraison ; après `0021` ils sont refusés. Migration `0021` **non appliquée** en staging/production.
+- Les 21 migrations s'appliquent sans erreur sur une base vierge. L'état réel des politiques en production n'a pas été comparé (pas d'accès) : la migration 0011, partiellement appliquée une fois selon 0015, justifie une comparaison.
 - Défense en profondeur : `REVOKE` PUBLIC/anon sur les autres RPC (inclus dans `0021`).
 - Le ledger autorise encore INSERT/DELETE directs au supplier (SEC-04).
 
@@ -56,4 +57,4 @@ Scripts d'installation bloqués par npm (`allowScripts`) : `@sentry/cli` (postin
 
 ## 7. Non vérifié
 
-Aucun scan dynamique, aucun test d'intrusion, aucun accès à la configuration Supabase/Vercel réelle (URL de redirection Auth, SMTP, politiques Storage effectives).
+Aucun scan dynamique, aucun test d'intrusion, aucun accès à la configuration Supabase/Vercel réelle (URL de redirection Auth, SMTP, politiques Storage effectives). Les tests base de données ont été joués sur une base locale jetable, jamais sur staging ni production.

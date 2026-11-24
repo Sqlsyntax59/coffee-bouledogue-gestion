@@ -2,7 +2,7 @@
 
 Date : 2026-11-24 · Base : `master` @ `6528a0f` · Stack : Next 16.4.6, React 19, Supabase, Sentry, Playwright.
 
-Périmètre de cette passe : lecture statique du code (`src/`, `supabase/migrations/`, config, CI). **Aucune exécution contre une base Supabase** : tout ce qui touche au comportement réel (RLS, RPC, E2E) est marqué « à vérifier ».
+Périmètre : lecture statique du code (`src/`, `supabase/migrations/`, config, CI), **complétée par des tests exécutés sur une base Supabase locale jetable** (voir `TEST-REPORT.md`). Rien n'a été exécuté contre un Supabase de staging ou de production : l'état réel de ces environnements reste « à vérifier ».
 
 Priorités : **P0** critique · **P1** majeur · **P2** amélioration · **P3** optimisation.
 Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non traité.
@@ -11,7 +11,7 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 
 | ID | P | Sujet | Statut |
 |----|---|-------|--------|
-| SEC-01 | P0 | RPC `create_consignment` sans garde ni REVOKE | corrigé (branche `fix/rpc-create-consignment-guard`, **migration non appliquée**) |
+| SEC-01 | P0 | RPC `create_consignment` sans garde ni REVOKE | **reproduit et corrigé sur base locale** (branche `fix/rpc-create-consignment-guard`) ; **migration non appliquée en staging/production** |
 | OPS-01 | P0 | Cron : en-tête d'auth incompatible avec Vercel Cron | corrigé (branche `fix/cron-vercel-auth`) |
 | SEC-02 | P1 | Identifiants de test en clair dans le dépôt (e2e, scripts, docs) | ouvert |
 | AUTH-01 | P1 | Boucle de redirection pour utilisateur sans profil | corrigé (branche `fix/proxy-no-redirect-loop`) |
@@ -30,7 +30,10 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 | OPS-02 | P2 | Cron : un rappel en échec n'est jamais relancé | ouvert |
 | SEC-05 | P2 | 5 vulnérabilités npm modérées (chaîne Sentry/glob) | ouvert (accepté, voir SECURITY-REPORT) |
 | QUAL-01 | P2 | Pas de validation d'entrée structurée sur les routes API | ouvert |
-| TEST-01 | P2 | Aucun test exécuté sans Supabase ; pas de lint | ouvert |
+| UX-05 | P2 | Page ventes : le message de succès était écrasé juste après l'enregistrement | **reproduit par E2E et corrigé** (branche `fix/sales-report-success-message`) |
+| TEST-01 | P2 | Pas de lint, pas de test unitaire ; CI sans tests base de données | ouvert |
+| TEST-02 | P2 | Scripts/E2E périmés ou couplés aux données de production (`rls-tests` après 0019, « chez gerald », comptes attendus non créés par le seed) | partiellement corrigé (`test/rls-after-0019`) ; reste le couplage E2E |
+| ENV-01 | P2 | Node 27 alpha installé : `next dev` répond 500 sur toutes les pages | contourné (Node 24) ; à désinstaller |
 | SEC-06 | P3 | `Origin` utilisé pour `redirectTo` d'invitation | ouvert |
 | SEC-07 | P3 | HTML d'e-mail cron : nom du détaillant non échappé | ouvert |
 | PERF-01 | P3 | Cron : requêtes N+1 en repli (`getUserById`) | ouvert |
@@ -45,7 +48,8 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 - **Preuve** : la fonction est `SECURITY DEFINER`, sans appel à `is_supplier()`. PostgreSQL accorde `EXECUTE` à `PUBLIC` par défaut ; aucune migration ne le retire. Les autres RPC (0006/0013) ont une garde interne, pas celle-ci.
 - **Risque** : n'importe quel appelant disposant de la clé publique (anon) ou d'un compte détaillant peut créer des livraisons pour n'importe quel détaillant. Une livraison créée puis postée par le supplier fausse le stock. Aucune borne sur `qty_delivered` côté RPC (la contrainte `>= 0` de la table autorise 0).
 - **Correction** : `0021_secure_create_consignment.sql` — garde `is_supplier()`, validation des items et du détaillant, `REVOKE` PUBLIC/anon, `GRANT` authenticated ; même `REVOKE` en défense en profondeur sur les autres RPC.
-- **Validation** : (1) appel anon de `create_consignment` → refus ; (2) appel par un détaillant → `Access denied` ; (3) création par l'admin depuis l'UI `/supplier/consignments` → OK ; (4) `npm run test:rls` étendu à ce cas. **À vérifier sur une base de staging avant la production** : le SQL n'a pas été exécuté.
+- **Vérifié sur base locale** (21 migrations, Supabase CLI) : avant `0021`, un appel **anonyme** et un appel de détaillant créent une livraison ; après `0021`, anon → `permission denied`, détaillant → `Access denied`, admin → OK. Assertions ajoutées à `scripts/rls-tests.ts` (14/14 OK).
+- **Reste à faire** : appliquer `0021` sur le staging puis la production, sur validation du propriétaire (sauvegarde préalable). Test UI admin `/supplier/consignments` : le cycle DRAFT → POST → CANCEL des E2E passe sur base locale.
 
 ### OPS-01 — Le cron ne peut pas s'authentifier auprès de Vercel Cron
 - **Fichiers** : `src/app/api/cron/monthly-reminder/route.ts`, `vercel.json`, `docs/admin-guide.md:182`.
@@ -117,6 +121,14 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 - **CFG-01** : `origin/beta/v1.3.0-beta` (commit `e2a2e59`, mise à jour de dépendances) diverge de `master` ; à fusionner ou supprimer pour éviter deux lignes de beta.
 
 ---
+
+## Constats issus des tests exécutés (base locale)
+
+- **UX-05** (`src/app/retailer/sales-report/page.tsx`) : après un enregistrement réussi, `checkExistingReport()` retrouvait le rapport tout juste créé et remplaçait le message « ✓ Déclaration de ventes enregistrée » par « ℹ️ Rapport existant trouvé… ». Le rapport était bien créé mais l'utilisateur ne voyait jamais la confirmation. De plus, le minuteur de 3 s effaçait tout message ultérieur (ex. « Rapport supprimé »). *Preuve* : E2E `retailer.sales-report` en échec, puis passé après correctif.
+- **TEST-02** : `scripts/rls-tests.ts` interrogeait `stock_declarations` et `statement_lines` (obsolètes depuis 0019) et un compte `supplier@test.local` absent du seed ; l'E2E `supplier.dashboard` attend un détaillant « chez gerald » propre à la base réelle ; l'E2E d'authentification attend un compte détaillant réel. Les suites RLS/concurrence supposent une livraison déjà postée. *Correction* : `rls-tests.ts` mis à jour ; à faire : seed complet et autonome (comptes, livraison postée, données attendues par les E2E) pour rendre les tests rejouables sans base réelle.
+- **ENV-01** : avec Node v27.0.0-alpha, `next dev` répond 500 (`headers.hasOwnProperty is not a function`) sur toutes les pages ; sans erreur avec Node 24.22.3. Le poste doit utiliser Node 24 (`.nvmrc`).
+- **Confirmé en exécution** : isolation de lecture entre détaillants (RLS), impossibilité pour un détaillant d'insérer/supprimer directement dans le ledger ou de supprimer un rapport hors RPC, et robustesse du double `post_consignment`, des ventes concurrentes dépassant le stock et de `post`+`cancel` concurrents (6/6).
+- **Non confirmé** : BIZ-01, BIZ-02, ARCH-02, OPS-02, AUTH-01 (en navigateur), OPS-01 (cron réel), SEC-08 (en navigateur) : constats par lecture de code, non exécutés.
 
 ## Domaines audités sans défaut critique relevé (à confirmer par exécution)
 

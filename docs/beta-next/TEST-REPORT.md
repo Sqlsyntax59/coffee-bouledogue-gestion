@@ -1,50 +1,78 @@
 # TEST REPORT — beta-next
 
-Date : 2026-11-24 · Poste : Windows 11, Node v27.0.0-alpha (non LTS), npm 12.1.0.
+Date : 2026-11-24 · Poste : Windows 11 · npm 12.1.0.
+Node : le Node installé sur le poste est **v27.0.0-alpha** (non LTS). Les tests de ce rapport ont été exécutés avec **Node 24.22.3** (archive officielle, checksum SHA-256 vérifié, extraite dans un dossier temporaire, installation système non modifiée), sauf mention contraire.
 
-## Exécuté
+**Aucun test n'a été exécuté contre Supabase de production ni contre un staging.** Tous les tests base de données ont tourné sur une base **locale jetable** (Supabase CLI + Docker Desktop, installés avec l'accord du propriétaire, option B).
 
-| Vérification | Branche | Résultat |
-|--------------|---------|----------|
-| `npm install` + `npm audit fix` | `chore/audit-fix` | OK — 34 → 7 vulnérabilités |
-| `npm run build` | `chore/audit-fix` | OK — 22 routes |
-| `npm install next@16.4.6` | `chore/next-16` | OK |
-| `npm run build` (Next 16) | `chore/next-16` | OK — mêmes 22 routes qu'avant (21 pages statiques générées contre 22 avec Next 15, écart non analysé) ; avertissement « middleware déprécié » |
-| `tsc --noEmit` | `chore/proxy-migration` | OK (code retour 0) |
-| `npm run build` | `chore/proxy-migration` | OK — avertissement de dépréciation disparu, « Proxy (Middleware) » listé |
-| `tsc --noEmit` | `chore/ci-node`, `fix/cron-vercel-auth`, `fix/proxy-no-redirect-loop` | OK (code retour 0) |
-| `npm audit` (Next 16) | `chore/next-16` | 5 modérées restantes, voir SECURITY-REPORT |
+## Environnement de test local
 
-Le build local n'utilise pas de vraies clés Supabase ; il valide la compilation et la génération des pages, pas le fonctionnement.
+- Docker Desktop 4.100.1 ; Supabase CLI (via `npx supabase`) ; `supabase init` (config versionnée dans `chore/supabase-local-config`) ; `supabase start`.
+- Les **21 migrations** (0001–0021) s'appliquent sans erreur sur une base vierge (`supabase start` puis `supabase db reset`).
+- `.env.local` pointe vers `http://127.0.0.1:54321` avec les clés de démonstration de Supabase local (ignoré par git).
+- Données : `scripts/seed.ts`, `scripts/seed-beta.ts`, plus, créés à la main en local, le compte `supplier@test.local` attendu par les scripts RLS/concurrence, le compte détaillant attendu par les E2E (rattaché à « Beta Retailer 1 ») et un détaillant « chez gerald » attendu par un E2E. La livraison de seed `DRAFT` a été postée via la RPC `post_consignment`.
 
-## Blocage constaté pour les tests nécessitant Supabase
+## Résultats
 
-Vérifié sur ce poste le 2026-11-24 : Docker absent, CLI Supabase non installée, `.env.local` contenant encore les valeurs d'exemple (`https://your-project-id.supabase.co`). Les suites ci-dessous ne peuvent donc **pas** tourner ici, ni en local ni contre un staging. Aucun accès au Supabase du propriétaire n'a été demandé ni utilisé, et rien n'a été exécuté contre la production.
+| Suite | Résultat | Détail |
+|-------|----------|--------|
+| `tsc --noEmit` | **OK** (code retour 0) | branches `chore/proxy-migration`, `chore/ci-node`, `fix/*`, avec Node 24 sur `fix/sales-report-success-message` |
+| `npm run build` (Next 16.4.6) | **OK** | 22 routes ; avertissement de dépréciation du middleware disparu après `proxy.ts` |
+| Playwright E2E (`npm run test:e2e`, 16 tests) | **16/16 OK** après correctifs | première exécution : 14 OK, 2 KO (voir ci-dessous) ; code testé : `chore/ci-node` + `fix/sales-report-success-message` |
+| Tests RLS (`scripts/rls-tests.ts`) | **14/14 OK** après mise à jour du script | exécution initiale en échec (script périmé, voir TEST-02) ; testé avec la migration `0021` appliquée |
+| Tests de concurrence (`scripts/concurrency-tests.ts`) | **6/6 OK** | double `post_consignment`, ventes concurrentes dépassant le stock, post+cancel concurrents |
+| Vérification SEC-01 (avant/après `0021`) | **Confirmée** | voir ci-dessous |
 
-Déblocage possible : (a) clés d'un projet Supabase de **staging** dans `.env.local`, ou (b) installer Docker Desktop + Supabase CLI et lancer `supabase start` (les 20 migrations s'appliquent à une base locale jetable).
+### Vérification de SEC-01 sur base locale
 
-## Non exécuté (et pourquoi)
+Appel RPC `create_consignment` avec des paramètres valides :
 
-| Suite | Commande | Prérequis manquant |
-|-------|----------|--------------------|
-| E2E Playwright (auth, retailer, supplier : 6 fichiers) | `npm run test:e2e` | Supabase réel (staging) + comptes de test précis ; navigateurs Playwright à installer |
-| Tests RLS | `npm run test:rls` | Supabase + clé service |
-| Tests de concurrence | `npm run test:concurrency` | Supabase + clé service |
-| Test cron | `npm run cron:monthly-reminder` | App lancée + `CRON_SECRET` |
-| Lint | — | aucun script `lint` dans le projet |
-| Tests unitaires | — | aucun n'existe |
+| Appelant | Avant `0021` (migrations ≤ 0020) | Après `0021` |
+|----------|----------------------------------|--------------|
+| anon (non connecté) | **AUTORISÉ** — livraison créée | refusé (`permission denied`) |
+| détaillant | **AUTORISÉ** — livraison créée | refusé (`Access denied: only supplier…`) |
+| admin | autorisé | autorisé |
 
-**Aucun de ces tests n'a été lancé : ils ne doivent pas être considérés comme réussis.**
+Le constat P0 est donc **reproduit**, et le correctif `0021` le résout sur base locale. L'application en production n'a pas été touchée.
 
-## À exécuter avant la bêta (sur un Supabase de **staging**, jamais la production)
+### E2E : les 2 échecs de la première exécution
 
-1. Remplir `.env.local` avec les clés du projet de staging.
-2. `npx playwright install` puis `npm run test:e2e`.
-3. `npm run test:rls` et `npm run test:concurrency`.
-4. Appliquer `0021_secure_create_consignment.sql` sur le staging, puis ajouter au test RLS : appel `create_consignment` en anon et en détaillant (refus attendu), et en admin (OK).
-5. Test manuel : compte sans profil → `/login` accessible (AUTH-01) ; invitation, réinitialisation de mot de passe.
-6. Test cron : déclencher depuis Vercel (en-tête `Authorization: Bearer`).
+1. `supplier.dashboard › dashboard loads with retailers` : le test attend un détaillant nommé « chez gerald », donnée propre à la base réelle. Échec dû aux données de test, pas à l'application ; réussi après création de ce détaillant en local. **Couplage du test aux données de production** (TEST-02).
+2. `retailer.sales-report › submit sales report with future dates` : **défaut réel de l'application** (UX-05). Après l'enregistrement, `checkExistingReport()` remplaçait aussitôt le message de succès par « Rapport existant trouvé », et le minuteur de 3 s pouvait effacer un message ultérieur (« Rapport supprimé »). Le rapport était bien créé, mais la confirmation n'apparaissait jamais. Corrigé dans `fix/sales-report-success-message` ; le test passe.
 
-## Écarts connus de la couverture
+### RLS : script périmé
 
-Pas de test pour : annulation de livraison avec stock insuffisant (BIZ-01), suppression de détaillant en échec partiel (ARCH-02), rappels cron en échec (OPS-02), responsive/accessibilité.
+`scripts/rls-tests.ts` interrogeait `stock_declarations` et la RPC `statement_lines`, supprimées/obsolètes depuis la migration `0019`, et supposait un compte `supplier@test.local` que le seed ne crée pas (le seed crée un autre e-mail). Le script a été mis à jour (branche `test/rls-after-0019`) et complété par 3 assertions sur `create_consignment` (anon refusé, détaillant refusé, supplier autorisé).
+
+Précondition à connaître : les suites RLS et concurrence supposent une livraison **postée** pour le détaillant A ; le seed laisse la livraison en `DRAFT`.
+
+## Non exécuté
+
+| Élément | Raison |
+|---------|--------|
+| Cron `GET /api/cron/monthly-reminder` avec `Authorization: Bearer` (OPS-01) | non lancé ; correctif vérifié uniquement par `tsc` |
+| Redirection `/login` pour un compte sans profil (AUTH-01) | non testé en navigateur ; correctif vérifié uniquement par `tsc` |
+| Service Worker v2 (SEC-08) | non testé en navigateur (hors ligne après déconnexion) |
+| Migration `0021` sur le Supabase réel | **non appliquée** |
+| Lint | aucun script `lint` dans le projet |
+| Tests unitaires | aucun n'existe |
+| Responsive / Lighthouse sur navigateur | non lancés (analyse statique seulement, voir AUDIT) |
+| Configuration réelle Vercel et Supabase, RLS réellement actives en production | pas d'accès ; à comparer avec les migrations |
+
+## Limites de la couverture
+
+- Les E2E ne couvrent pas : annulation de livraison avec stock insuffisant (BIZ-01), suppression de détaillant en échec partiel (ARCH-02), rappels cron en échec (OPS-02).
+- Les suites ont tourné sur un jeu de données de seed, pas sur les données réelles.
+- **Node 27 alpha est incompatible** avec `next dev` : le serveur répond 500 (`headers.hasOwnProperty is not a function`) sur toutes les pages. Aucune de ces erreurs ne se produit avec Node 24. Ne pas utiliser Node 27 alpha pour développer ou tester.
+
+## Pour rejouer
+
+```
+# Node 24 requis (.nvmrc)
+npx supabase start                      # Docker Desktop lancé
+# .env.local : URL/clés affichées par supabase start (voir .env.example)
+npx ts-node scripts/seed.ts && npx ts-node scripts/seed-beta.ts
+# comptes/données attendus par les tests : voir « Environnement de test local »
+npx playwright install chromium
+npm run test:e2e && npm run test:rls && npm run test:concurrency
+```
