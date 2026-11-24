@@ -79,7 +79,7 @@ mv .git.bak .git
 
 ### Login Supplier
 - ✅ URL : https://gestionstock-staging.vercel.app/login
-- ✅ Credentials : supplier@test.local / password123
+- ✅ Credentials : supplier@test.local / <mot de passe de test>
 - ✅ Redirection : /supplier
 - ✅ Temps réponse : < 2s
 

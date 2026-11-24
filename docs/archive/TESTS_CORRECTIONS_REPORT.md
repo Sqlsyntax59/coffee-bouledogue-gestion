@@ -22,7 +22,7 @@ Valider les corrections apportées aux 2 problèmes identifiés lors des tests E
 - **Méthode**: API directe (POST `/api/admin/create-retailer`)
 - **Credentials**:
   - Email: `testfixapi@retailer.local`
-  - Password: `TestPassword123!`
+  - Password: `Test<mot de passe de test>!`
 
 #### Résultats
 
@@ -37,7 +37,7 @@ Valider les corrections apportées aux 2 problèmes identifiés lors des tests E
   "access": {
     "user_id": "cdd7bcc9-04cf-4e8c-b82c-b3d6ea3f81af",
     "email": "testfixapi@retailer.local",
-    "password": "TestPassword123!"
+    "password": "Test<mot de passe de test>!"
   }
 }
 ```

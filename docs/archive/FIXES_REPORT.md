@@ -162,7 +162,7 @@ Pour valider que le workflow est correct :
 - Serveur dev lancé : `npm run dev`
 
 **Steps** :
-1. Login supplier (`supplier@test.local` / `password123`)
+1. Login supplier (`supplier@test.local` / `<mot de passe de test>`)
 2. Naviguer vers `/supplier/retailers`
 3. Cliquer "+ Nouveau retailer"
 4. Remplir formulaire :

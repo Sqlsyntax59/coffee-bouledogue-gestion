@@ -14,9 +14,9 @@
    Accès: http://localhost:3001
 
 3. **Comptes de test**
-   - Supplier: `supplier@test.local` / `password123`
-   - Retailer A: `retailerA@test.local` / `password123`
-   - Retailer B: `retailerB@test.local` / `password123`
+   - Supplier: `supplier@test.local` / `<mot de passe de test>`
+   - Retailer A: `retailerA@test.local` / `<mot de passe de test>`
+   - Retailer B: `retailerB@test.local` / `<mot de passe de test>`
 
 ## Workflow de Test Complet
 
