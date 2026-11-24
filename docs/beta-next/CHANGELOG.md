@@ -24,6 +24,8 @@ Modifications préparées en branches, **non mergées**. Format : branche · com
 - `fix/a11y-modal` · `Modal` accessible : `role="dialog"`, `aria-modal`, `aria-labelledby`, piège et restitution du focus, bouton de fermeture nommé, `overflow` du body restauré. Vérifié en navigateur sur la modale « Nouveau retailer ». (UX-02)
 - `fix/cancel-consignment-stock-guard` · migration `0022_cancel_consignment_stock_guard.sql` : `cancel_consignment` prend le verrou par détaillant et refuse si l'annulation rendrait un stock négatif. Sur base locale : avant, stock 6 → −4 ; après, annulation refusée, et annulation autorisée quand rien n'a été vendu. **Non appliquée en staging/production.** (BIZ-01)
 
+- `refactor/require-admin` · `src/lib/adminApi.ts` (`requireAdmin`, `adminClient`, `isUuid`, `isEmail`) remplace le bloc d'authentification dupliqué dans les 4 routes `/api/admin/*` ; validation des entrées (UUID, e-mail, types, longueurs) ; l'erreur d'invitation n'expose plus le message du fournisseur. Logique métier et formes de réponse conservées. 12 requêtes HTTP vérifiées sur base locale (401/403/400/200, refus de suppression avec livraison). Le limiteur de débit (5 req/min) reste en mémoire (SEC-03). (ARCH-01, QUAL-01)
+
 ## Tests et outillage local
 - `test/rls-after-0019` · `scripts/rls-tests.ts` mis à jour (tables/RPC obsolètes remplacées par leurs équivalents ledger) + 3 assertions sur `create_consignment`. 14/14 sur base locale.
 - `chore/supabase-local-config` · `supabase/config.jsonc` et `supabase/.gitignore` issus de `supabase init`, pour `supabase start` en local.

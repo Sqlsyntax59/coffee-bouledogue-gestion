@@ -20,7 +20,8 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 12. `test/rls-after-0019` — mise à jour des tests RLS (part de `fix/rpc-create-consignment-guard`, donc après la branche 7).
 13. `fix/a11y-modal` — UX-02 (part de `chore/ci-node`).
 14. `fix/cancel-consignment-stock-guard` — BIZ-01, migration `0022` (part de `fix/rpc-create-consignment-guard`, donc après la branche 7).
-15. `docs/beta-next` — ces rapports.
+15. `refactor/require-admin` — ARCH-01 / QUAL-01 (part de `chore/ci-node`).
+16. `docs/beta-next` — ces rapports.
 (`test/local-integration` regroupe tout, à des fins de test local ; ne pas merger.)
 
 ## Phase 1 — Bloquants bêta (P0/P1)
@@ -38,7 +39,7 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 
 ## Phase 2 — Durcissement (P2)
 
-- Helper `requireAdmin` + validation zod des entrées (ARCH-01, QUAL-01).
+- ~~Helper `requireAdmin` + validation des entrées (ARCH-01, QUAL-01)~~ : fait (`refactor/require-admin`).
 - RPC transactionnelle `delete_retailer` (ARCH-02).
 - Retirer INSERT/DELETE directs sur `stock_movements`, interdire UPDATE (SEC-04).
 - Rate limiting adapté au serverless (SEC-03).
