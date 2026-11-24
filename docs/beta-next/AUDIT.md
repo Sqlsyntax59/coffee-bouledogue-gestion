@@ -12,16 +12,16 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 | ID | P | Sujet | Statut |
 |----|---|-------|--------|
 | SEC-01 | P0 | RPC `create_consignment` sans garde ni REVOKE | **reproduit et corrigé sur base locale** (branche `fix/rpc-create-consignment-guard`) ; **migration non appliquée en staging/production** |
-| OPS-01 | P0 | Cron : en-tête d'auth incompatible avec Vercel Cron | corrigé (branche `fix/cron-vercel-auth`) |
+| OPS-01 | P0 | Cron : en-tête d'auth incompatible avec Vercel Cron | corrigé (branche `fix/cron-vercel-auth`) ; **authentification Bearer validée en local** ; comportement réel sur Vercel à constater dans ses logs |
 | SEC-02 | P1 | Identifiants de test en clair dans le dépôt (e2e, scripts, docs) | ouvert |
-| AUTH-01 | P1 | Boucle de redirection pour utilisateur sans profil | corrigé (branche `fix/proxy-no-redirect-loop`) |
+| AUTH-01 | P1 | Boucle de redirection pour utilisateur sans profil | corrigé (branche `fix/proxy-no-redirect-loop`) ; **absence de boucle vérifiée en navigateur** (le défaut initial n'a pas été rejoué) |
 | BIZ-01 | P1 | `cancel_consignment` peut rendre le stock négatif | ouvert |
 | BIZ-02 | P1 | Un détaillant peut s'ajouter du stock via `create_adjustment` | ouvert (décision métier) |
-| SEC-08 | P1 | Service Worker : met en cache toutes les pages GET authentifiées, y compris après déconnexion | corrigé (branche `fix/service-worker-static-cache`, à tester dans un navigateur) |
+| SEC-08 | P1 | Service Worker : met en cache toutes les pages GET authentifiées, y compris après déconnexion | corrigé (branche `fix/service-worker-static-cache`) ; **vérifié en navigateur : 0 page authentifiée en cache** |
 | UX-01 | P2 | `maximumScale: 1` interdit le zoom (accessibilité) | corrigé (branche `fix/a11y-allow-zoom`) |
 | UX-02 | P2 | `Modal` sans rôle `dialog`, sans piège de focus, bouton de fermeture sans nom accessible | ouvert |
 | UX-03 | P2 | `AuthGuard` côté client : écran « Vérification… » sans message d'erreur ; double contrôle avec le proxy | ouvert |
-| UX-04 | P2 | Tableaux sans `overflow-x-auto` (`retailer/adjustments`, `supplier/export`), débordement mobile possible | ouvert (à vérifier) |
+| UX-04 | P2 | Tableaux sans `overflow-x-auto` (`retailer/adjustments`, `supplier/export`), débordement mobile possible | **non confirmé** : aucun débordement à 375 px sur 10 pages avec les données de seed ; à revérifier avec des tableaux remplis (historique des ajustements vide lors du test) |
 | CFG-02 | P3 | Configuration Vercel minimale (pas de durée max, pas de région, cron séquentiel) | ouvert |
 | SEC-03 | P2 | Rate limiter en mémoire inefficace sur Vercel | ouvert |
 | SEC-04 | P2 | Ledger « immuable » mais INSERT/DELETE ouverts au supplier en direct | ouvert |

@@ -46,17 +46,25 @@ Le constat P0 est donc **reproduit**, et le correctif `0021` le résout sur base
 
 Précondition à connaître : les suites RLS et concurrence supposent une livraison **postée** pour le détaillant A ; le seed laisse la livraison en `DRAFT`.
 
+## Vérifications en navigateur et par requêtes (base locale, branche `test/local-integration` = tous les correctifs fusionnés, Node 24, Chromium via Playwright)
+
+| Point | Résultat |
+|-------|----------|
+| OPS-01 cron `GET /api/cron/monthly-reminder` | sans en-tête → 401 ; `Authorization: Bearer` erroné → 401 ; **`Authorization: Bearer <CRON_SECRET>` → 200** ; **`x-cron-secret` → 200**. La réponse était `skipped` (jour du mois ≠ `REMINDER_DAY_OF_MONTH`) : l'authentification est validée, l'envoi de rappels n'a pas été exécuté. |
+| AUTH-01 compte connecté **sans profil**, accès à `/retailer/stock` | atterrit sur `/login`, formulaire visible, 2 navigations, **pas de boucle**. Le comportement *avant* correctif n'a pas été rejoué : la boucle reste déduite de la lecture du code. |
+| SEC-08 Service Worker v2 après navigation sur 3 pages détaillant | SW enregistré, cache `bouledogue-v2` : 33 entrées, **0 page authentifiée** (`/retailer`, `/supplier`, `/login`, `/`). Le test « hors ligne après déconnexion » n'a pas été rejoué. |
+| Débordement horizontal à 375 px (10 pages : 4 détaillant, 6 fournisseur) | **aucun débordement** (`scrollWidth = clientWidth = 375`), captures relues pour `retailer/adjustments` et `supplier/export` : mise en page correcte. Limite : jeu de données de seed ; l'historique des ajustements était vide, donc le tableau de cette page n'a pas été rendu avec des lignes. |
+
 ## Non exécuté
 
 | Élément | Raison |
 |---------|--------|
-| Cron `GET /api/cron/monthly-reminder` avec `Authorization: Bearer` (OPS-01) | non lancé ; correctif vérifié uniquement par `tsc` |
-| Redirection `/login` pour un compte sans profil (AUTH-01) | non testé en navigateur ; correctif vérifié uniquement par `tsc` |
-| Service Worker v2 (SEC-08) | non testé en navigateur (hors ligne après déconnexion) |
-| Migration `0021` sur le Supabase réel | **non appliquée** |
+| Envoi réel des rappels e-mail du cron (Resend) | clé Resend absente en local ; jour du mois ≠ jour configuré |
+| Migration `0021` sur le Supabase de staging/production | **non appliquée** (aucun accès, validation du propriétaire requise) |
+| Tests E2E/RLS/concurrence sur staging ou production | aucun accès ; jamais lancés hors base locale |
 | Lint | aucun script `lint` dans le projet |
 | Tests unitaires | aucun n'existe |
-| Responsive / Lighthouse sur navigateur | non lancés (analyse statique seulement, voir AUDIT) |
+| Lighthouse, tests sur appareils réels, lecteur d'écran | non lancés |
 | Configuration réelle Vercel et Supabase, RLS réellement actives en production | pas d'accès ; à comparer avec les migrations |
 
 ## Limites de la couverture

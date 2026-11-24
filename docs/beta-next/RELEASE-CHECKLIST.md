@@ -9,9 +9,9 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [x] `npm run build` OK (Next 16, `proxy.ts`)
 - [x] Statut LTS confirmé (24 et 26 en LTS au 2026-11-24 ; recommandation : 24)
 - [ ] Version Node du projet Vercel alignée sur 24
-- [ ] Service Worker : exclure les pages authentifiées du cache (SEC-08)
-- [ ] Accessibilité : zoom autorisé, `Modal` accessible (UX-01, UX-02)
-- [ ] Revue visuelle mobile (375 px) des pages avec tableaux, dont `retailer/adjustments` et `supplier/export` (UX-04)
+- [x] Service Worker : pages authentifiées exclues du cache (SEC-08), vérifié en navigateur sur base locale (branche à merger)
+- [ ] Accessibilité : zoom autorisé (UX-01, branche à merger) ; `Modal` accessible (UX-02, non corrigé)
+- [x] Pas de débordement horizontal à 375 px sur 10 pages avec les données de seed (UX-04 non confirmé) ; à revérifier avec des tableaux remplis, sur appareil réel
 - [ ] Décision documentée sur les 5 vulnérabilités modérées Sentry/glob (proposition : accepter)
 
 ## B. Sécurité
@@ -29,7 +29,8 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [x] SEC-01 reproduit avant `0021` (anon et détaillant autorisés) et refusé après, sur base locale
 - [ ] Mêmes suites sur le **staging** (Supabase réel, données réelles)
 - [ ] Seed autonome pour rejouer les E2E sans données de production (TEST-02)
-- [ ] Compte sans profil : `/login` accessible, pas de boucle
+- [x] Compte sans profil : `/login` accessible, pas de boucle (navigateur, base locale)
+- [x] Cron : authentification `Authorization: Bearer` et `x-cron-secret` acceptées, autres refusées (local) ; envoi réel non testé
 - [ ] Invitation et réinitialisation de mot de passe bout en bout
 
 ## D. Exploitation
