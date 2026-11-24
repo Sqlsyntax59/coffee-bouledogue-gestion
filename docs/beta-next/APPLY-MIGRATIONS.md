@@ -13,6 +13,18 @@ Remplace `APPLY-0021.md` pour l'ensemble des migrations de la release. À exécu
 
 Aucune de ces migrations ne supprime de table, de colonne ni de donnée. Toutes sont rejouables (`CREATE OR REPLACE`, `REVOKE`/`GRANT` idempotents).
 
+## 1 bis. Méthode simple : un seul fichier SQL
+
+`supabase/staging-apply-0021-0024.sql` regroupe les 4 migrations dans l'ordre, en **une seule transaction** (si une instruction échoue, rien n'est appliqué). Il est généré à partir des fichiers de `supabase/migrations/` : ne pas le modifier à la main.
+
+1. Ouvre le projet Supabase du **staging** (pas la production) → **SQL Editor** → *New query*.
+2. Colle le contenu du fichier, clique sur **Run**. Résultat attendu : « Success. No rows returned ».
+3. Lance les requêtes de vérification de la section 4.
+
+Testé sur une base locale à l'état « 0001 à 0020 » : accès anonyme à `create_consignment` fermé après application, rejeu du même fichier sans erreur (idempotent), tests RPC (20/20) et RLS (14/14) verts.
+
+Limite : appliquer par le SQL Editor n'inscrit pas les versions dans `supabase_migrations.schema_migrations`. Ce n'est pas gênant tant que tu n'utilises pas la CLI Supabase (`supabase db push`) ; si tu l'utilises plus tard, elle rejouera ces 4 fichiers, qui sont idempotents.
+
 ## 2. Ordre de déploiement
 
 1. Sauvegarde (voir `BACKUP-RESTORE.md`).
