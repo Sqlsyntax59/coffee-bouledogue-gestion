@@ -68,8 +68,12 @@ async function sendEmail(to: string, retailerName: string, period: string): Prom
 }
 
 export async function GET(request: NextRequest) {
-  // Auth guard — constant-time comparison to prevent timing attacks
-  const secret = request.headers.get('x-cron-secret') || ''
+  // Auth guard — constant-time comparison to prevent timing attacks.
+  // Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`; manual triggers
+  // (scripts/trigger-cron.ts) use the `x-cron-secret` header. Accept both.
+  const bearer = request.headers.get('authorization')
+  const secret = request.headers.get('x-cron-secret')
+    || (bearer?.startsWith('Bearer ') ? bearer.slice(7) : '')
   if (!cronSecret || secret.length !== cronSecret.length
       || !timingSafeEqual(Buffer.from(secret), Buffer.from(cronSecret))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
