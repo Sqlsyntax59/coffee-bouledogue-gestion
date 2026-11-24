@@ -1,11 +1,25 @@
 import './globals.css'
-import HelpBubble from '@/components/HelpBubble'
+import { Archivo } from 'next/font/google'
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
+import PointerLight from '@/components/ui/PointerLight'
 import type { Metadata, Viewport } from 'next'
+
+// One variable family; the width axis does the typographic work
+// (expanded for display and figures, condensed for labels).
+const archivo = Archivo({
+  subsets: ['latin'],
+  axes: ['wdth'],
+  display: 'swap',
+  variable: '--font-archivo',
+})
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#06090D' },
+    { media: '(prefers-color-scheme: light)', color: '#E4E8EC' },
+  ],
 }
 
 export const metadata: Metadata = {
@@ -23,12 +37,18 @@ export const metadata: Metadata = {
   },
 }
 
+// Applies the saved theme before first paint (dark by default) to avoid a flash.
+const themeInit = `try{var t=localStorage.getItem('ds-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t}}catch(e){}`
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" data-theme="dark" className={archivo.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+      </head>
       <body>
         {children}
-        <HelpBubble />
+        <PointerLight />
         <ServiceWorkerRegister />
       </body>
     </html>
