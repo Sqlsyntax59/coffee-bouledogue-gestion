@@ -15,6 +15,7 @@
     "onboard": "ts-node scripts/onboard-retailer.ts",
     "typecheck": "tsc --noEmit",
     "seed:e2e": "ts-node scripts/seed-e2e.ts",
+    "seed:demo": "ts-node scripts/seed-demo.ts",
     "seed:local": "ts-node scripts/seed.ts && ts-node scripts/seed-beta.ts && ts-node scripts/seed-e2e.ts",
     "verify:local": "node scripts/verify-local.mjs"
   },

@@ -120,3 +120,9 @@ npx ts-node scripts/seed.ts && npx ts-node scripts/seed-beta.ts
 npx playwright install chromium
 npm run test:e2e && npm run test:rls && npm run test:concurrency
 ```
+
+## Validation bêta locale (2026-11-24, branche `release/1.4.0-beta.1` @ 9df12c3)
+
+`npm run verify:local` : 13/13 étapes OK (typecheck, build, 24 migrations, seed, migrations 8/8, RLS 14/14, concurrence 6/6, RPC 20/20, Playwright 48/48, audit 0 haute/critique). Base 100 % locale (127.0.0.1), aucun accès distant, aucun e-mail, aucun déploiement.
+Données de démonstration : `npm run seed:demo` (1 fournisseur, 3 détaillants, 20 produits, livraisons brouillon/validée/annulée, ventes hebdomadaires, ajustements, rappel). Comptes locaux : `fournisseur@demo.local`, `cedre@demo.local`, `marais@demo.local`, `lumiere@demo.local`, mot de passe `demo-local-2026`.
+Non applicable en local (non déclaré réussi) : cron Vercel réel, variables Vercel, Node côté Vercel, RLS/Supabase distants, envoi Resend.
