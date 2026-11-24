@@ -72,9 +72,14 @@ export async function proxy(request: NextRequest) {
       .eq('user_id', user.id)
       .single()
 
-    const url = request.nextUrl.clone()
-    url.pathname = profile?.role === 'admin' ? '/supplier' : '/retailer/stock'
-    return NextResponse.redirect(url)
+    // Only redirect users with a known role. An authenticated user without a
+    // valid profile must be able to reach /login, otherwise the
+    // /retailer -> /login -> /retailer/stock chain loops forever.
+    if (profile?.role === 'admin' || profile?.role === 'retailer') {
+      const url = request.nextUrl.clone()
+      url.pathname = profile.role === 'admin' ? '/supplier' : '/retailer/stock'
+      return NextResponse.redirect(url)
+    }
   }
 
   return supabaseResponse
