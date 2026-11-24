@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabaseClient'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
-import { BarList, Kpi, LoadingState, SkeletonBlock } from '@/components/ui/charts'
+import { BarList, ColumnChart, Kpi, LoadingState, SkeletonBlock } from '@/components/ui/charts'
 
 type RetailerStock = { id: string; name: string; totalQty: number }
 
@@ -84,7 +84,18 @@ export default function SupplierStocksPage() {
         )}
       </div>
 
+      {!loadingData && retailers.length > 0 && (
+        <Panel className="mb-5 animate-rise delay-1" title="Stock par dépôt">
+          <ColumnChart
+            data={sorted.map((r) => ({ label: r.name, value: r.totalQty, detail: r.name }))}
+            height={260}
+            ariaLabel="Stock actuel par dépôt actif, en unités"
+          />
+        </Panel>
+      )}
+
       <Panel
+        accent
         className="animate-rise delay-2"
         title="Liste des retailers"
         description="Classés par stock total, du plus élevé au plus faible."

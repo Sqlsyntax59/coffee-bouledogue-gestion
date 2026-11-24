@@ -218,7 +218,7 @@ function QtyBadge({ qty }: { qty: number }) {
   const low = qty > 0 && qty <= LOW_STOCK
   return (
     <span className="inline-flex flex-col items-end">
-      <span className={`type-numeral text-lg leading-none ${qty <= 0 ? 'text-ink-3' : 'text-ink'}`}>{fmt(qty)}</span>
+      <span className={`type-numeral text-lg leading-none ${qty <= 0 ? 'text-ink-3' : 'qty-amber'}`}>{fmt(qty)}</span>
       {low && <span className="mt-1 text-[11px] font-medium text-crit-ink">Stock bas</span>}
     </span>
   )

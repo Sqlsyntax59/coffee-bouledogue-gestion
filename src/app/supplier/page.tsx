@@ -1,16 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
-import { AreaChart, BarList, Kpi, LoadingState, Ring, SkeletonBlock, fmt, type SeriesPoint } from '@/components/ui/charts'
+import { AreaChart, ColumnChart, KpiSplit, LoadingState, Ring, SkeletonBlock, fmt, type SeriesPoint } from '@/components/ui/charts'
 
-type RetailerRow = { id: string; name: string; totalStock: number }
+type RetailerRow = { id: string; name: string; totalStock: number; lastReport: string | null }
 
-const WEEKS = 12
+const MAX_WEEKS = 26
+const RANGES = [8, 12, 26] as const
 const dayMs = 86_400_000
 
 function weekStart(d: Date) {
@@ -20,14 +21,21 @@ function weekStart(d: Date) {
 }
 
 const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const fullDate = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
 
 export default function SupplierPage() {
   const [retailers, setRetailers] = useState<RetailerRow[]>([])
   const [loading, setLoading] = useState(true)
   const [missingReports, setMissingReports] = useState<Set<string>>(new Set())
   const [weekly, setWeekly] = useState<SeriesPoint[]>([])
+  const [range, setRange] = useState<(typeof RANGES)[number]>(12)
   const [sales30, setSales30] = useState(0)
+  const [reports30, setReports30] = useState(0)
   const [drafts, setDrafts] = useState(0)
+  const [productsInStock, setProductsInStock] = useState(0)
+  const [query, setQuery] = useState('')
+  const [pageSize, setPageSize] = useState(10)
+  const [page, setPage] = useState(1)
 
   useEffect(() => {
     loadDashboard()
@@ -43,10 +51,23 @@ export default function SupplierPage() {
       }
 
       // Current stock for all retailers (from the ledger view)
-      const { data: stockData } = await supabase.from('vw_current_stock').select('retailer_id, qty_on_hand')
+      const { data: stockData } = await supabase.from('vw_current_stock').select('retailer_id, product_id, qty_on_hand')
       const stockMap = new Map<string, number>()
-      stockData?.forEach((s) => stockMap.set(s.retailer_id, (stockMap.get(s.retailer_id) || 0) + (s.qty_on_hand || 0)))
-      setRetailers((data || []).map((r) => ({ ...r, totalStock: stockMap.get(r.id) || 0 })))
+      const productSet = new Set<string>()
+      stockData?.forEach((s) => {
+        stockMap.set(s.retailer_id, (stockMap.get(s.retailer_id) || 0) + (s.qty_on_hand || 0))
+        if ((s.qty_on_hand || 0) > 0) productSet.add(s.product_id)
+      })
+      setProductsInStock(productSet.size)
+
+      // Latest declared period per retailer (read-only)
+      const { data: lastReports } = await supabase.from('sales_reports').select('retailer_id, period_end').order('period_end', { ascending: false })
+      const lastMap = new Map<string, string>()
+      lastReports?.forEach((r) => {
+        if (!lastMap.has(r.retailer_id)) lastMap.set(r.retailer_id, r.period_end)
+      })
+
+      setRetailers((data || []).map((r) => ({ ...r, totalStock: stockMap.get(r.id) || 0, lastReport: lastMap.get(r.id) || null })))
 
       // Missing monthly reports (previous month) — unchanged rule
       const now = new Date()
@@ -60,31 +81,34 @@ export default function SupplierPage() {
       const reportedIds = new Set(reports?.map((r) => r.retailer_id) || [])
       setMissingReports(new Set((data || []).map((r) => r.id).filter((id) => !reportedIds.has(id))))
 
-      // Declared sales per week (by report end date), last 12 weeks
-      const first = weekStart(new Date(Date.now() - (WEEKS - 1) * 7 * dayMs))
+      // Declared sales per week (by report end date), last 26 weeks
+      const first = weekStart(new Date(Date.now() - (MAX_WEEKS - 1) * 7 * dayMs))
       const { data: sales } = await supabase
         .from('sales_reports')
         .select('period_end, sales_report_items(qty_sold)')
         .gte('period_end', first.toISOString().split('T')[0])
-      const buckets = Array.from({ length: WEEKS }, (_, i) => new Date(first.getTime() + i * 7 * dayMs))
-      const totals = new Array(WEEKS).fill(0)
+      const totals = new Array(MAX_WEEKS).fill(0)
       let last30 = 0
+      let count30 = 0
       const since30 = Date.now() - 30 * dayMs
       sales?.forEach((r: any) => {
         const end = new Date(`${r.period_end}T00:00:00Z`)
         const qty = (r.sales_report_items || []).reduce((s: number, it: any) => s + (it.qty_sold || 0), 0)
         const idx = Math.floor((weekStart(end).getTime() - first.getTime()) / (7 * dayMs))
-        if (idx >= 0 && idx < WEEKS) totals[idx] += qty
-        if (end.getTime() >= since30) last30 += qty
+        if (idx >= 0 && idx < MAX_WEEKS) totals[idx] += qty
+        if (end.getTime() >= since30) {
+          last30 += qty
+          count30 += 1
+        }
       })
       setWeekly(
-        buckets.map((b, i) => ({
-          label: shortDate.format(b),
-          detail: `Semaine du ${shortDate.format(b)}`,
-          value: totals[i],
-        }))
+        totals.map((value, i) => {
+          const b = new Date(first.getTime() + i * 7 * dayMs)
+          return { label: shortDate.format(b), detail: `Semaine du ${shortDate.format(b)}`, value }
+        })
       )
       setSales30(last30)
+      setReports30(count30)
 
       const { count } = await supabase.from('consignments').select('id', { count: 'exact', head: true }).eq('status', 'DRAFT')
       setDrafts(count || 0)
@@ -96,10 +120,21 @@ export default function SupplierPage() {
   }
 
   const totalStock = retailers.reduce((s, r) => s + r.totalStock, 0)
-  const sorted = [...retailers].sort((a, b) => b.totalStock - a.totalStock)
+  const supplied = retailers.filter((r) => r.totalStock > 0).length
+  const byStock = useMemo(() => [...retailers].sort((a, b) => b.totalStock - a.totalStock), [retailers])
   const reported = retailers.length - missingReports.size
+  const coverage = retailers.length ? Math.round((reported / retailers.length) * 100) : 0
   const missingList = retailers.filter((r) => missingReports.has(r.id))
   const prevMonth = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1))
+  const average = retailers.length ? Math.round(totalStock / retailers.length) : 0
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return q ? byStock.filter((r) => r.name.toLowerCase().includes(q)) : byStock
+  }, [byStock, query])
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const current = Math.min(page, pageCount)
+  const visible = filtered.slice((current - 1) * pageSize, current * pageSize)
 
   return (
     <>
@@ -115,7 +150,7 @@ export default function SupplierPage() {
       />
 
       {!loading && missingReports.size > 0 && (
-        <div className="alert alert-crit mb-6" role="status">
+        <div className="alert alert-crit mb-5" role="status">
           <Icon name="alert" className="w-5 h-5 shrink-0 mt-px" />
           <p className="font-medium">
             {missingReports.size} retailer{missingReports.size > 1 ? 's' : ''} n&apos;{missingReports.size > 1 ? 'ont' : 'a'} pas soumis de déclaration le mois dernier.
@@ -124,42 +159,123 @@ export default function SupplierPage() {
       )}
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => <SkeletonBlock key={i} className="h-[148px] rounded-panel" />)
+          Array.from({ length: 3 }).map((_, i) => <SkeletonBlock key={i} className="h-[168px] rounded-panel" />)
         ) : (
           <>
-            <Kpi label="Stock en consignation" value={totalStock} unit="unités" icon="layers" sub={`Réparti sur ${retailers.length} dépôt${retailers.length > 1 ? 's' : ''}`} />
-            <Kpi label="Ventes déclarées, 30 jours" value={sales30} unit="unités" icon="sales" spark={weekly.map((w) => w.value)} sub="Tendance sur 12 semaines" delay={60} />
-            <Kpi
-              label="Livraisons en brouillon"
-              value={drafts}
-              icon="truck"
-              delay={120}
-              sub={drafts > 0 ? <Link href="/supplier/consignments" className="link">Poster les brouillons</Link> : 'Aucun brouillon en attente'}
+            <KpiSplit
+              icon="layers"
+              value={totalStock}
+              label="Unités en consignation"
+              tone="amber"
+              stats={[
+                { value: supplied, label: 'Dépôts approvisionnés' },
+                { value: productsInStock, label: 'Références en stock' },
+              ]}
             />
-            <Kpi
-              label="Déclarations manquantes"
-              value={missingReports.size}
-              icon="alert"
+            <KpiSplit
+              icon="sales"
+              value={sales30}
+              label="Ventes déclarées, 30 jours"
+              tone="ok"
+              delay={70}
+              stats={[
+                { value: reports30, label: 'Rapports reçus' },
+                { value: drafts, label: 'Livraisons en brouillon' },
+              ]}
+            />
+            <KpiSplit
+              icon="file"
+              value={coverage}
+              suffix="%"
+              label={`Déclarations de ${prevMonth}`}
               tone={missingReports.size > 0 ? 'crit' : 'ok'}
-              delay={180}
-              sub={`Pour le mois de ${prevMonth}`}
+              delay={140}
+              stats={[
+                { value: reported, label: 'Dépôts à jour' },
+                { value: missingReports.size, label: 'Déclarations manquantes' },
+              ]}
             />
           </>
         )}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
+      {/* Stock per depot — lit columns + explanation card */}
+      <Panel
+        className="mb-5 animate-rise delay-2"
+        title="Stock par dépôt"
+        actions={
+          <Link href="/supplier/stocks" className="btn btn-outline btn-sm">
+            Tout voir <Icon name="arrowRight" className="w-4 h-4" />
+          </Link>
+        }
+      >
+        {loading ? (
+          <SkeletonBlock className="h-[260px]" />
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px] lg:items-center">
+            <ColumnChart
+              data={byStock.map((r) => ({ label: r.name, value: r.totalStock, detail: r.name }))}
+              height={270}
+              ariaLabel="Stock actuel par dépôt, en unités"
+            />
+            <aside className="glass !rounded-card p-5" aria-label="Lecture du graphique">
+              <span className="icon-tile">
+                <Icon name="layers" className="w-5 h-5" />
+              </span>
+              <p className="mt-4 text-sm leading-relaxed text-ink-2">
+                Stock calculé en temps réel depuis le ledger : livraisons postées, moins les ventes déclarées, plus ou moins les ajustements.
+              </p>
+              <div className="hairline my-4" />
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-3">Moyenne par dépôt</dt>
+                  <dd className="type-numeral text-ink">{fmt(average)}</dd>
+                </div>
+                {byStock[0] && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ink-3">Le plus fourni</dt>
+                    <dd className="truncate text-ink font-medium">{byStock[0].name}</dd>
+                  </div>
+                )}
+              </dl>
+            </aside>
+          </div>
+        )}
+      </Panel>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
         <Panel
-          className="xl:col-span-2 animate-rise delay-2"
+          className="xl:col-span-2 animate-rise delay-3"
           title="Ventes déclarées par semaine"
-          description="Somme des quantités vendues, par semaine de fin de période déclarée."
+          description="Quantités vendues, par semaine de fin de période déclarée."
+          actions={
+            <label className="relative inline-flex items-center">
+              <span className="sr-only">Période affichée</span>
+              <Icon name="calendar" className="pointer-events-none absolute left-3 w-4 h-4 text-ink-3" />
+              <select
+                value={range}
+                onChange={(e) => setRange(Number(e.target.value) as (typeof RANGES)[number])}
+                className="field !min-h-9 !py-1.5 !pl-9 !text-sm !w-auto"
+              >
+                {RANGES.map((r) => (
+                  <option key={r} value={r}>
+                    {r} semaines
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
         >
-          {loading ? <SkeletonBlock className="h-[240px]" /> : <AreaChart data={weekly} height={240} ariaLabel="Ventes déclarées par semaine sur 12 semaines" />}
+          {loading ? (
+            <SkeletonBlock className="h-[240px]" />
+          ) : (
+            <AreaChart key={range} data={weekly.slice(-range)} height={240} ariaLabel={`Ventes déclarées par semaine sur ${range} semaines`} />
+          )}
         </Panel>
 
-        <Panel className="animate-rise delay-3" title="Déclarations du mois dernier" description={`Rapports reçus pour ${prevMonth}.`}>
+        <Panel className="animate-rise delay-4" title="Déclarations du mois dernier" description={`Rapports reçus pour ${prevMonth}.`}>
           {loading ? (
             <SkeletonBlock className="h-[240px]" />
           ) : (
@@ -193,61 +309,127 @@ export default function SupplierPage() {
         </Panel>
       </div>
 
+      {/* Depot detail table */}
       <Panel
+        accent
         className="animate-rise delay-4"
         title="Retailers - Vue d'ensemble"
-        description="Stock actuel par dépôt, calculé en temps réel depuis le ledger (livraisons − ventes ± ajustements)."
+        actions={
+          <label className="relative block w-full sm:w-64">
+            <span className="sr-only">Rechercher un dépôt</span>
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Rechercher un dépôt…"
+              className="field !min-h-10 !py-2 !pl-9 !text-sm"
+            />
+          </label>
+        }
       >
-        {loading && <LoadingState rows={5} />}
-        {!loading && retailers.length === 0 && <p className="text-sm text-ink-3">Aucun retailer</p>}
-        {!loading && retailers.length > 0 && (
-          <ul className="flex flex-col divide-y divide-metal/15">
-            {sorted.map((r, idx) => (
-              <li key={r.id} className="py-3.5 first:pt-0 last:pb-0">
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <h3 className="font-semibold text-ink truncate">{r.name}</h3>
-                      {missingReports.has(r.id) && <span className="chip chip-crit">Déclaration manquante</span>}
-                    </div>
-                    <BarRow value={r.totalStock} max={sorted[0]?.totalStock || 1} delay={idx * 40} />
-                  </div>
-                  <div className="flex items-center gap-1 text-sm md:justify-end">
-                    <Link href={`/supplier/stocks/${r.id}`} className="btn btn-ghost btn-sm">
-                      <Icon name="stock" className="w-4 h-4" /> Stock détaillé
-                    </Link>
-                    <Link href={`/supplier/stocks/${r.id}/ledger`} className="btn btn-ghost btn-sm">
-                      <Icon name="ledger" className="w-4 h-4" /> Historique ledger
-                    </Link>
-                  </div>
+        <div>
+          {loading && <LoadingState rows={5} />}
+          {!loading && retailers.length === 0 && <p className="text-sm text-ink-3">Aucun retailer</p>}
+          {!loading && retailers.length > 0 && (
+            <div className="table-shell">
+              <table className="table-pro min-w-[640px]">
+                <thead>
+                  <tr>
+                    <th><span className="th-icon"><Icon name="store" />Dépôt</span></th>
+                    <th><span className="th-icon"><Icon name="calendar" />Dernière déclaration</span></th>
+                    <th><span className="th-icon"><Icon name="layers" />Stock actuel</span></th>
+                    <th><span className="th-icon"><Icon name="file" />Mois dernier</span></th>
+                    <th className="w-[1%] whitespace-nowrap"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="text-center text-ink-3 py-8">Aucun dépôt ne correspond à « {query} ».</td>
+                    </tr>
+                  )}
+                  {visible.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <span className="flex items-center gap-3">
+                          <span className="icon-tile !w-9 !h-9 !rounded-[10px]"><Icon name="store" className="w-4 h-4" /></span>
+                          <span className="font-medium text-ink">{r.name}</span>
+                        </span>
+                      </td>
+                      <td className="tabular">{r.lastReport ? fullDate.format(new Date(`${r.lastReport}T00:00:00Z`)) : <span className="text-ink-3">Aucune</span>}</td>
+                      <td>
+                        <span className={`qty-amber text-[15px] ${r.totalStock > 0 ? '' : '!text-ink-3'}`}>{fmt(r.totalStock)}</span>
+                        <span className="ml-1 text-xs text-ink-3">unités</span>
+                      </td>
+                      <td>
+                        {missingReports.has(r.id) ? <span className="chip chip-crit">Déclaration manquante</span> : <span className="chip chip-ok">Reçue</span>}
+                      </td>
+                      <td>
+                        <span className="flex items-center gap-1.5">
+                          <Link
+                            href={`/supplier/stocks/${r.id}`}
+                            className="page-btn"
+                            title="Stock détaillé"
+                            aria-label={`Stock détaillé de ${r.name}`}
+                          >
+                            <Icon name="stock" className="w-4 h-4" />
+                          </Link>
+                          <Link
+                            href={`/supplier/stocks/${r.id}/ledger`}
+                            className="page-btn"
+                            title="Historique ledger"
+                            aria-label={`Historique ledger de ${r.name}`}
+                          >
+                            <Icon name="ledger" className="w-4 h-4" />
+                          </Link>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="table-footer">
+                <span>
+                  {filtered.length === 0
+                    ? 'Aucun dépôt'
+                    : `Affichage de ${(current - 1) * pageSize + 1} à ${Math.min(current * pageSize, filtered.length)} sur ${filtered.length} dépôt${filtered.length > 1 ? 's' : ''}`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor="dash-page-size">Lignes par page</label>
+                  <select
+                    id="dash-page-size"
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value))
+                      setPage(1)
+                    }}
+                    className="field !min-h-9 !py-1 !text-sm !w-[5.5rem]"
+                  >
+                    {[5, 10, 20].map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="page-btn" onClick={() => setPage(current - 1)} disabled={current <= 1} aria-label="Page précédente">
+                    <Icon name="arrowLeft" className="w-4 h-4" />
+                  </button>
+                  {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                    <button key={n} type="button" className="page-btn" aria-current={n === current ? 'page' : undefined} onClick={() => setPage(n)}>
+                      {n}
+                    </button>
+                  ))}
+                  <button type="button" className="page-btn" onClick={() => setPage(current + 1)} disabled={current >= pageCount} aria-label="Page suivante">
+                    <Icon name="arrowRight" className="w-4 h-4" />
+                  </button>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              </div>
+            </div>
+          )}
+        </div>
       </Panel>
     </>
-  )
-}
-
-function BarRow({ value, max, delay }: { value: number; max: number; delay: number }) {
-  const pct = value > 0 ? Math.max(2, (value / Math.max(1, max)) * 100) : 0
-  return (
-    <div className="flex items-center gap-3">
-      <div className="relative h-2 flex-1 rounded-full bg-metal/15 overflow-hidden">
-        <div
-          className="absolute inset-y-0 left-0 rounded-full origin-left"
-          style={{
-            width: `${pct}%`,
-            background: 'linear-gradient(90deg, rgb(var(--c-accent) / 0.55), rgb(var(--c-accent)) 70%, rgb(var(--c-accent-2)))',
-            boxShadow: '0 0 12px -1px rgb(var(--c-accent) / 0.65)',
-            animation: `grow-x 900ms cubic-bezier(0.16,1,0.3,1) ${delay}ms both`,
-          }}
-        />
-      </div>
-      <span className={`type-numeral text-sm w-24 text-right ${value > 0 ? 'text-ink' : 'text-ink-3'}`}>
-        {fmt(value)} <span className="text-xs font-normal text-ink-3">unités</span>
-      </span>
-    </div>
   )
 }
