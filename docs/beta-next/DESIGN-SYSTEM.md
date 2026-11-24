@@ -63,6 +63,22 @@ Les graphiques sont en SVG natif, sans dépendance. Ils n'utilisent que des donn
 - États jamais portés par la couleur seule (puce avec libellé, icône, ou point accompagné d'un texte).
 - Zoom autorisé (pas de `maximum-scale`), aucun débordement horizontal à 375 px (vérifié par les tests responsive).
 
+## Alignement sur l'image de référence (2026-11-25)
+
+L'image de référence validée par le propriétaire a été reçue après la première passe. Les écarts relevés ont été corrigés :
+
+| Élément de la référence | Implémentation |
+|-------------------------|----------------|
+| Facette lumineuse en diagonale dans l'angle supérieur droit des cartes | 1re couche de fond de `.glass` (désactivable par `.no-glint` pour les petits éléments) + reflet renforcé sur l'arête du même angle |
+| Bordures fines, claires et nettes sur tout le tour | arête métallique plus visible sur les côtés et le bas |
+| Cadre de verre extérieur autour du tableau de bord | `.bezel` autour du contenu des pages (≥ 1024 px) |
+| Colonnes ambre lumineuses (haut vif, fondu vers le bas, valeur au-dessus) | `ColumnChart` : stock par dépôt (tableau de bord, page Stocks) |
+| KPI en deux zones : tuile d'icône, chiffre principal coloré, séparateur vertical, deux chiffres secondaires | `KpiSplit` (tableau de bord fournisseur) ; tuiles `.icon-tile` sur tous les KPI |
+| Carte d'explication imbriquée à côté du graphique | carte « Lecture du graphique » du stock par dépôt |
+| Sélecteur de période en pilule (« This Year ») | sélecteur 8 / 12 / 26 semaines sur la courbe des ventes |
+| Tableau : titre ambre, recherche, séparateurs de colonnes, icônes d'en-tête, quantités ambre, pied « Affichage de 1 à N » + pagination | `Panel accent`, `.table-pro` (séparateurs, `.th-icon`, `.qty-amber`, `.table-footer`, `.page-btn`) ; tableau des dépôts du tableau de bord avec recherche et pagination côté client |
+| Bouton contour ambre (« View All → ») | `.btn-outline` (« Tout voir ») |
+
 ## Validation (2026-11-24, Node 24.22.3, base Supabase locale vierge)
 
 - `npm run verify:local` : **13/13 étapes OK**, dont build de production, migrations 8/8, RLS 14/14, concurrence 6/6, RPC 20/20 et **Playwright 56/56**. Les 48 tests existants passent sans modification, et la refonte ajoute 8 tests de non-régression (`e2e/supplier.shell.spec.ts`, `e2e/retailer.shell.spec.ts`) :
