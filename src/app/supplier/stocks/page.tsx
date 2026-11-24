@@ -1,24 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import AuthGuard from '@/components/AuthGuard'
-import NavSupplier from '@/components/NavSupplier'
 import { supabase } from '@/lib/supabaseClient'
-import { signOut } from '@/lib/auth'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon from '@/components/ui/Icon'
+import { BarList, Kpi, LoadingState, SkeletonBlock } from '@/components/ui/charts'
+
+type RetailerStock = { id: string; name: string; totalQty: number }
 
 export default function SupplierStocksPage() {
-  return (
-    <AuthGuard allowedRoles={['admin']}>
-      <StocksContent />
-    </AuthGuard>
-  )
-}
-
-function StocksContent() {
-  const router = useRouter()
-  const [retailers, setRetailers] = useState<any[]>([])
+  const [retailers, setRetailers] = useState<RetailerStock[]>([])
   const [loadingData, setLoadingData] = useState(true)
 
   useEffect(() => {
@@ -58,57 +50,66 @@ function StocksContent() {
     load()
   }, [])
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
-
-  if (loadingData) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-          <p className="text-sm text-gray-400">Chargement...</p>
-        </div>
-      </div>
-    )
-  }
+  const total = retailers.reduce((s, r) => s + r.totalQty, 0)
+  const empty = retailers.filter((r) => r.totalQty <= 0).length
+  const sorted = [...retailers].sort((a, b) => b.totalQty - a.totalQty)
 
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Stocks par Retailer</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
+    <>
+      <PageHeader
+        title="Stocks par Retailer"
+        description="Stock total de chaque dépôt actif, calculé depuis le ledger. Ouvrez un dépôt pour le détail par produit ou l’historique de ses mouvements."
+      />
 
-        <NavSupplier />
-
-        <div>
-          <h2 className="font-semibold mb-2">Liste des retailers</h2>
-          {retailers.length === 0 && <p className="text-sm text-gray-600">Aucun retailer actif</p>}
-          <ul className="space-y-2">
-            {retailers.map((r) => (
-              <li key={r.id} className="border-b pb-2">
-                <Link
-                  href={`/supplier/stocks/${r.id}`}
-                  className="flex justify-between items-center hover:bg-gray-50 p-2 rounded"
-                >
-                  <span className="font-medium">{r.name}</span>
-                  <div className="text-sm text-gray-600">
-                    Stock total: <span className="font-semibold">{r.totalQty}</span> unités
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
+        {loadingData ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <SkeletonBlock key={i} className={`h-[148px] rounded-panel ${i === 2 ? 'col-span-2 lg:col-span-1' : ''}`} />
+          ))
+        ) : (
+          <>
+            <Kpi label="Unités en consignation" value={total} unit="unités" icon="layers" sub="Tous dépôts actifs confondus" />
+            <Kpi label="Dépôts actifs" value={retailers.length} icon="store" sub="Avec un compte actif" delay={60} />
+            <div className="col-span-2 lg:col-span-1">
+              <Kpi
+                label="Dépôts sans stock"
+                value={empty}
+                icon="alert"
+                tone={empty > 0 ? 'crit' : 'ok'}
+                sub="Aucune unité disponible"
+                delay={120}
+              />
+            </div>
+          </>
+        )}
       </div>
-    </div>
+
+      <Panel
+        className="animate-rise delay-2"
+        title="Liste des retailers"
+        description="Classés par stock total, du plus élevé au plus faible."
+      >
+        {loadingData && <LoadingState rows={5} />}
+        {!loadingData && retailers.length === 0 && (
+          <div className="flex flex-col items-center text-center py-10 gap-3">
+            <span className="inline-flex w-12 h-12 items-center justify-center rounded-full bg-amber/10 text-amber-ink ring-1 ring-amber/30">
+              <Icon name="store" className="w-6 h-6" />
+            </span>
+            <p className="text-sm text-ink-2">Aucun retailer actif</p>
+          </div>
+        )}
+        {!loadingData && retailers.length > 0 && (
+          <BarList
+            unit="unités"
+            items={sorted.map((r) => ({
+              id: r.id,
+              label: r.name,
+              value: r.totalQty,
+              href: `/supplier/stocks/${r.id}`,
+            }))}
+          />
+        )}
+      </Panel>
+    </>
   )
 }

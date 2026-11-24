@@ -1,28 +1,25 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import AuthGuard from '@/components/AuthGuard'
 import { supabase } from '@/lib/supabaseClient'
-import { signOut } from '@/lib/auth'
 import { thumbUrl } from '@/lib/thumbUrl'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon from '@/components/ui/Icon'
+import { Kpi, LoadingState, SkeletonBlock, fmt } from '@/components/ui/charts'
+
+type StockRow = { product_id: string; qty_on_hand: number; sku: string; name: string; thumbnail_path: string | null }
+
+const LOW_STOCK = 5
 
 export default function RetailerStockDetailPage() {
-  return (
-    <AuthGuard allowedRoles={['admin']}>
-      <StockDetailContent />
-    </AuthGuard>
-  )
-}
-
-function StockDetailContent() {
-  const router = useRouter()
   const params = useParams()
   const retailerId = params.retailerId as string
 
   const [retailer, setRetailer] = useState<any>(null)
-  const [stocks, setStocks] = useState<any[]>([])
+  const [stocks, setStocks] = useState<StockRow[]>([])
   const [loadingData, setLoadingData] = useState(true)
 
   useEffect(() => {
@@ -76,79 +73,153 @@ function StockDetailContent() {
     load()
   }, [retailerId])
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
-
-  if (loadingData) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-          <p className="text-sm text-gray-400">Chargement...</p>
-        </div>
-      </div>
-    )
-  }
+  const total = stocks.reduce((s, r) => s + (r.qty_on_hand || 0), 0)
+  const inStock = stocks.filter((s) => s.qty_on_hand > 0).length
+  const low = stocks.filter((s) => s.qty_on_hand > 0 && s.qty_on_hand <= LOW_STOCK).length
+  const max = Math.max(1, ...stocks.map((s) => s.qty_on_hand))
 
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Stock: {retailer?.name}</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
-
-        <nav className="flex gap-4 mb-6 text-sm">
-          <Link href="/supplier/stocks" className="text-violet-400 hover:underline">← Retour</Link>
-          <Link href={`/supplier/stocks/${retailerId}/ledger`} className="text-violet-400 hover:underline">
+    <>
+      <PageHeader
+        title={`Stock: ${retailer?.name ?? ''}`}
+        description="Stock actuel par produit pour ce dépôt, calculé depuis le ledger."
+        back={
+          <Link href="/supplier/stocks" className="btn btn-ghost btn-sm -ml-3">
+            <Icon name="arrowLeft" className="w-4 h-4" />
+            Retour
+          </Link>
+        }
+        actions={
+          <Link href={`/supplier/stocks/${retailerId}/ledger`} className="btn btn-secondary">
+            <Icon name="ledger" className="w-4 h-4" />
             Voir ledger
           </Link>
-        </nav>
+        }
+      />
 
-        <div>
-          <h2 className="font-semibold mb-2">Stock actuel par produit</h2>
-          {stocks.length === 0 && <p className="text-sm text-gray-600">Aucun stock</p>}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr className="bg-bd-card text-white">
-                  <th className="border p-2 text-left w-12"></th>
-                  <th className="border p-2 text-left">SKU</th>
-                  <th className="border p-2 text-left">Produit</th>
-                  <th className="border p-2 text-right">Quantité</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stocks.map((s) => (
-                  <tr key={s.product_id}>
-                    <td className="border p-2">
-                      <div className="w-8 h-8 rounded bg-gray-100 overflow-hidden">
-                        {s.thumbnail_path ? (
-                          <img src={thumbUrl(s.thumbnail_path)!} alt={s.name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-gray-300">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="border p-2">{s.sku}</td>
-                    <td className="border p-2">{s.name}</td>
-                    <td className="border p-2 text-right font-semibold">{s.qty_on_hand}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
+        {loadingData ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <SkeletonBlock key={i} className={`h-[148px] rounded-panel ${i === 2 ? 'col-span-2 lg:col-span-1' : ''}`} />
+          ))
+        ) : (
+          <>
+            <Kpi label="Unités en stock" value={total} icon="layers" sub="Tous produits confondus" />
+            <Kpi label="Références" value={inStock} icon="box" sub={`sur ${stocks.length} suivies`} delay={60} />
+            <div className="col-span-2 lg:col-span-1">
+              <Kpi
+                label="Stock bas"
+                value={low}
+                icon="alert"
+                tone={low > 0 ? 'crit' : 'ok'}
+                sub={`Produits à ${LOW_STOCK} unités ou moins`}
+                delay={120}
+              />
+            </div>
+          </>
+        )}
       </div>
+
+      <Panel className="animate-rise delay-2" title="Stock actuel par produit">
+        {loadingData && <LoadingState rows={6} />}
+        {!loadingData && stocks.length === 0 && (
+          <div className="flex flex-col items-center text-center py-10 gap-3">
+            <span className="inline-flex w-12 h-12 items-center justify-center rounded-full bg-amber/10 text-amber-ink ring-1 ring-amber/30">
+              <Icon name="box" className="w-6 h-6" />
+            </span>
+            <p className="text-sm text-ink-2">Aucun stock</p>
+          </div>
+        )}
+
+        {!loadingData && stocks.length > 0 && (
+          <>
+            {/* Mobile: cards */}
+            <ul className="sm:hidden flex flex-col gap-2">
+              {stocks.map((s) => (
+                <li key={s.product_id} className="well flex items-center gap-3 p-3">
+                  <Thumb path={s.thumbnail_path} name={s.name} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-ink">{s.name}</div>
+                    <div className="text-xs text-ink-3">{s.sku}</div>
+                    <Meter value={s.qty_on_hand} max={max} />
+                  </div>
+                  <QtyBadge qty={s.qty_on_hand} />
+                </li>
+              ))}
+            </ul>
+
+            {/* Tablet & desktop: table */}
+            <div className="hidden sm:block table-shell">
+              <table className="table-pro">
+                <thead>
+                  <tr>
+                    <th className="w-14"><span className="sr-only">Image</span></th>
+                    <th>SKU</th>
+                    <th>Produit</th>
+                    <th className="w-[34%]">Niveau</th>
+                    <th className="text-right">Quantité</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stocks.map((s) => (
+                    <tr key={s.product_id}>
+                      <td><Thumb path={s.thumbnail_path} name={s.name} /></td>
+                      <td className="text-ink-3 tabular">{s.sku}</td>
+                      <td className="text-ink font-medium">{s.name}</td>
+                      <td><Meter value={s.qty_on_hand} max={max} /></td>
+                      <td className="text-right"><QtyBadge qty={s.qty_on_hand} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Panel>
+    </>
+  )
+}
+
+function Thumb({ path, name }: { path: string | null; name: string }) {
+  return (
+    <div className="w-10 h-10 shrink-0 rounded-ctrl overflow-hidden bg-metal/15 ring-1 ring-metal/25">
+      {path ? (
+        <img src={thumbUrl(path)!} alt={name} className="w-full h-full object-cover" />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center text-ink-3">
+          <Icon name="image" className="w-4 h-4" />
+        </div>
+      )}
     </div>
+  )
+}
+
+function Meter({ value, max }: { value: number; max: number }) {
+  const pct = value > 0 ? Math.max(3, (value / max) * 100) : 0
+  const low = value > 0 && value <= LOW_STOCK
+  return (
+    <div className="relative mt-1.5 h-1.5 rounded-full bg-metal/15 overflow-hidden" aria-hidden="true">
+      <div
+        className="absolute inset-y-0 left-0 rounded-full origin-left"
+        style={{
+          width: `${pct}%`,
+          background: low
+            ? 'rgb(var(--c-crit))'
+            : 'linear-gradient(90deg, rgb(var(--c-accent) / 0.55), rgb(var(--c-accent)) 70%, rgb(var(--c-accent-2)))',
+          boxShadow: low ? '0 0 10px -1px rgb(var(--c-crit) / 0.7)' : '0 0 10px -1px rgb(var(--c-accent) / 0.6)',
+          animation: 'grow-x 800ms cubic-bezier(0.16,1,0.3,1) both',
+        }}
+      />
+    </div>
+  )
+}
+
+function QtyBadge({ qty }: { qty: number }) {
+  const low = qty > 0 && qty <= LOW_STOCK
+  return (
+    <span className="inline-flex flex-col items-end">
+      <span className={`type-numeral text-lg leading-none ${qty <= 0 ? 'text-ink-3' : 'text-ink'}`}>{fmt(qty)}</span>
+      {low && <span className="mt-1 text-[11px] font-medium text-crit-ink">Stock bas</span>}
+    </span>
   )
 }

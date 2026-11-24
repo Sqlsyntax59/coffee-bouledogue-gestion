@@ -1,26 +1,68 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import AuthGuard from '@/components/AuthGuard'
-import NavSupplier from '@/components/NavSupplier'
 import { supabase } from '@/lib/supabaseClient'
-import { signOut } from '@/lib/auth'
-
-export default function ExportPage() {
-  return (
-    <AuthGuard allowedRoles={['admin']}>
-      <ExportContent />
-    </AuthGuard>
-  )
-}
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon, { type IconName } from '@/components/ui/Icon'
+import { SkeletonBlock } from '@/components/ui/charts'
 
 function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;')
 }
 
-function ExportContent() {
-  const router = useRouter()
+/** Two-option segmented control with a sliding amber plate. */
+function Segmented<T extends string>({
+  label,
+  labelId,
+  value,
+  onChange,
+  options,
+}: {
+  label: string
+  labelId: string
+  value: T
+  onChange: (v: T) => void
+  options: { value: T; label: string; icon: IconName }[]
+}) {
+  const index = Math.max(0, options.findIndex((o) => o.value === value))
+  return (
+    <div>
+      <span id={labelId} className="field-label">{label}</span>
+      <div role="group" aria-labelledby={labelId} className="well relative grid grid-cols-2 p-1">
+        <span
+          aria-hidden="true"
+          className="absolute top-1 bottom-1 left-1 rounded-[8px] transition-transform duration-500 ease-out-expo"
+          style={{
+            width: 'calc(50% - 0.25rem)',
+            transform: `translateX(${index * 100}%)`,
+            background: 'linear-gradient(180deg, rgb(var(--c-accent) / 0.22), rgb(var(--c-accent) / 0.1))',
+            boxShadow: 'inset 0 0 0 1px rgb(var(--c-accent) / 0.45), 0 0 18px -6px rgb(var(--c-accent) / 0.7)',
+          }}
+        />
+        {options.map((o) => {
+          const active = o.value === value
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => onChange(o.value)}
+              aria-pressed={active}
+              className={`relative z-[1] flex items-center justify-center gap-2 min-h-[2.5rem] px-3 rounded-[8px] text-sm font-medium transition-colors ${
+                active ? 'text-ink' : 'text-ink-3 hover:text-ink-2'
+              }`}
+            >
+              <Icon name={o.icon} className={`w-4 h-4 ${active ? 'text-amber-ink' : ''}`} />
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export default function ExportPage() {
   const [retailers, setRetailers] = useState<any[]>([])
   const [retailerId, setRetailerId] = useState('')
   const [period, setPeriod] = useState('')
@@ -214,7 +256,7 @@ function ExportContent() {
       filename = `synthese_${retailerName.replace(/\s+/g, '_')}_${period}.csv`
     }
 
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -267,142 +309,159 @@ function ExportContent() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
+  const header = (
+    <PageHeader
+      title="Export"
+      description="Générez le relevé d’un dépôt pour un mois donné : chaque mouvement pour la traçabilité, ou les totaux par produit pour la facturation."
+    />
+  )
 
   if (loadingData) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-          <p className="text-sm text-gray-400">Chargement...</p>
+      <>
+        {header}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+          <SkeletonBlock className="h-[420px] rounded-panel" />
+          <SkeletonBlock className="h-[320px] rounded-panel" />
         </div>
-      </div>
+      </>
     )
   }
 
+  // Message tone (display only): success, neutral "no data", everything else is a problem to fix.
+  const tone = message === 'Export réussi' ? 'ok' : message === 'Aucune donnée disponible' ? 'info' : 'crit'
+  const periodValid = /^\d{4}-(0[1-9]|1[0-2])$/.test(period)
+  const retailerName = retailers.find((r) => r.id === retailerId)?.name
+
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Export</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
+    <>
+      {header}
 
-        <NavSupplier />
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-2">Type d'export</label>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setMode('detail')}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
-                  mode === 'detail'
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Détail (traçabilité)
-              </button>
-              <button
-                onClick={() => setMode('summary')}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
-                  mode === 'summary'
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Synthèse (résumé)
-              </button>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+        <Panel className="animate-rise delay-1" title="Paramètres de l’export">
+          <div className="flex flex-col gap-5">
+            <div>
+              <Segmented
+                label="Type d'export"
+                labelId="export-mode-label"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: 'detail', label: 'Détail (traçabilité)', icon: 'ledger' },
+                  { value: 'summary', label: 'Synthèse (résumé)', icon: 'layers' },
+                ]}
+              />
+              <p className="text-xs text-ink-3 mt-2">
+                {mode === 'detail'
+                  ? 'Chaque mouvement avec date, heure, type et quantité'
+                  : 'Totaux par produit : livraisons, ventes, ajustements, stock fin'}
+              </p>
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              {mode === 'detail'
-                ? 'Chaque mouvement avec date, heure, type et quantité'
-                : 'Totaux par produit : livraisons, ventes, ajustements, stock fin'}
-            </p>
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Retailer</label>
-            <select
-              value={retailerId}
-              onChange={(e) => setRetailerId(e.target.value)}
-              className="w-full border px-3 py-2 rounded"
-            >
-              <option value="">-- Sélectionner --</option>
-              {retailers.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
-          </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="export-retailer" className="field-label">Retailer</label>
+                <select
+                  id="export-retailer"
+                  value={retailerId}
+                  onChange={(e) => setRetailerId(e.target.value)}
+                  className="field"
+                >
+                  <option value="">-- Sélectionner --</option>
+                  {retailers.map((r) => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+              </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Période (YYYY-MM)</label>
-            <input
-              type="text"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              pattern="\d{4}-\d{2}"
-              className="w-full border px-3 py-2 rounded"
+              <div>
+                <label htmlFor="export-period" className="field-label">Période (YYYY-MM)</label>
+                <input
+                  id="export-period"
+                  type="text"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                  pattern="\d{4}-\d{2}"
+                  inputMode="numeric"
+                  className="field tabular"
+                />
+              </div>
+            </div>
+
+            <Segmented
+              label="Format"
+              labelId="export-format-label"
+              value={format}
+              onChange={setFormat}
+              options={[
+                { value: 'pdf', label: 'PDF', icon: 'file' },
+                { value: 'csv', label: 'CSV', icon: 'download' },
+              ]}
             />
           </div>
+        </Panel>
 
-          <div>
-            <label className="block text-sm font-medium mb-2">Format</label>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setFormat('pdf')}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
-                  format === 'pdf'
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                PDF
-              </button>
-              <button
-                onClick={() => setFormat('csv')}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
-                  format === 'csv'
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                CSV
-              </button>
+        <Panel className="animate-rise delay-2 lg:sticky lg:top-8" title="Récapitulatif" glow>
+          <dl className="flex flex-col gap-3 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="text-ink-3">Document</dt>
+              <dd className="text-right font-medium text-ink">
+                {mode === 'detail' ? 'Relevé de mouvements' : 'Synthèse des stocks'}
+              </dd>
             </div>
-          </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="text-ink-3">Dépôt</dt>
+              <dd className={`text-right font-medium ${retailerName ? 'text-ink' : 'text-ink-3'}`}>
+                {retailerName ?? 'À choisir'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="text-ink-3">Période</dt>
+              <dd className={`text-right font-medium capitalize ${periodValid ? 'text-ink' : 'text-crit-ink'}`}>
+                {periodValid ? formatPeriodLabel(period) : 'Format attendu : AAAA-MM'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="text-ink-3">Format</dt>
+              <dd className="text-right font-medium text-ink">{format === 'pdf' ? 'PDF (impression)' : 'CSV (tableur)'}</dd>
+            </div>
+          </dl>
+
+          <div className="hairline my-5" />
 
           {message && (
-            <p className={`text-sm ${message.startsWith('E') ? 'text-red-600' : 'text-green-600'}`}>
-              {message}
-            </p>
+            <div
+              role={tone === 'crit' ? 'alert' : 'status'}
+              className={`alert ${tone === 'ok' ? 'alert-ok' : tone === 'info' ? 'alert-info' : 'alert-crit'} mb-4`}
+            >
+              <Icon name={tone === 'ok' ? 'check' : tone === 'info' ? 'info' : 'alert'} className="w-5 h-5 shrink-0 mt-px" />
+              <p className="font-medium">{message}</p>
+            </div>
           )}
 
           <button
+            type="button"
             onClick={handleExport}
             disabled={loading}
-            className="w-full bg-violet-600 text-white py-2 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+            className="btn btn-primary w-full min-h-[2.875rem]"
           >
             {loading ? (
               <>
-                <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                <span className="inline-block w-4 h-4 rounded-full border-2 border-amber-on/30 border-t-amber-on animate-spin" aria-hidden="true" />
                 Export...
               </>
             ) : (
-              format === 'pdf' ? 'Générer PDF' : 'Télécharger CSV'
+              <>
+                <Icon name={format === 'pdf' ? 'file' : 'download'} className="w-4 h-4" />
+                {format === 'pdf' ? 'Générer PDF' : 'Télécharger CSV'}
+              </>
             )}
           </button>
-        </div>
+          {format === 'pdf' && (
+            <p className="mt-3 text-xs text-ink-3 text-center">Le document s’ouvre dans un nouvel onglet, prêt à imprimer.</p>
+          )}
+        </Panel>
       </div>
-    </div>
+    </>
   )
 }

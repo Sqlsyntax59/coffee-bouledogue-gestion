@@ -1,23 +1,18 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import AuthGuard from '@/components/AuthGuard'
-import NavSupplier from '@/components/NavSupplier'
 import Modal from '@/components/Modal'
 import { supabase } from '@/lib/supabaseClient'
-import { signOut } from '@/lib/auth'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon from '@/components/ui/Icon'
+import { Kpi, LoadingState, SkeletonBlock } from '@/components/ui/charts'
 
-export default function RetailersPage() {
-  return (
-    <AuthGuard allowedRoles={['admin']}>
-      <RetailersContent />
-    </AuthGuard>
-  )
+function Spinner() {
+  return <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />
 }
 
-function RetailersContent() {
-  const router = useRouter()
+export default function RetailersPage() {
   const [retailers, setRetailers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -241,91 +236,126 @@ function RetailersContent() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
+  const activeCount = retailers.filter((r) => r.is_active).length
+  const inactiveCount = retailers.length - activeCount
+
+  const statusButton = (r: any) => (
+    <button
+      type="button"
+      onClick={() => toggleActive(r)}
+      title={r.is_active ? 'Cliquer pour désactiver' : 'Cliquer pour activer'}
+      className={`chip cursor-pointer transition-shadow hover:ring-2 hover:ring-amber/40 ${r.is_active ? 'chip-ok' : 'chip-muted'}`}
+    >
+      {r.is_active ? 'Actif' : 'Inactif'}
+    </button>
+  )
+
+  const errorAlert = error && (
+    <div className="alert alert-crit" role="alert">
+      <Icon name="alert" className="w-5 h-5 shrink-0 mt-px" />
+      <p>{error}</p>
+    </div>
+  )
 
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Gestion Retailers</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
-
-        <NavSupplier />
-
-        <div className="mb-6">
-          <button
-            onClick={openCreateModal}
-            className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700 transition-colors"
-          >
+    <>
+      <PageHeader
+        title="Gestion Retailers"
+        description="Créez les dépôts, gérez leurs accès et leur statut. Préférez la désactivation à la suppression : l’historique reste intact."
+        actions={
+          <button type="button" onClick={openCreateModal} className="btn btn-primary">
             + Nouveau retailer
           </button>
-        </div>
+        }
+      />
 
-        {loading && (
-          <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500"></div>
-            <p className="text-sm text-gray-400 mt-2">Chargement...</p>
-          </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+        {loading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <SkeletonBlock key={i} className={`h-[148px] rounded-panel ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}`} />
+          ))
+        ) : (
+          <>
+            <Kpi label="Dépôts" value={retailers.length} icon="store" sub="Comptes enregistrés" />
+            <Kpi label="Actifs" value={activeCount} icon="check" tone="ok" sub="Accès ouvert" delay={60} />
+            <div className="col-span-2 sm:col-span-1">
+              <Kpi label="Inactifs" value={inactiveCount} icon="close" sub="Accès suspendu, historique conservé" delay={120} />
+            </div>
+          </>
         )}
+      </div>
+
+      <Panel className="animate-rise delay-2" title="Dépôts du réseau" description="Cliquez sur un statut pour l’activer ou le désactiver.">
+        {loading && <LoadingState rows={5} />}
 
         {!loading && retailers.length === 0 && (
-          <p className="text-gray-600">Aucun retailer</p>
+          <div className="flex flex-col items-center text-center py-10 gap-3">
+            <span className="inline-flex w-12 h-12 items-center justify-center rounded-full bg-amber/10 text-amber-ink ring-1 ring-amber/30">
+              <Icon name="store" className="w-6 h-6" />
+            </span>
+            <p className="text-sm text-ink-2">Aucun retailer</p>
+          </div>
         )}
 
         {!loading && retailers.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-bd-card text-white border-b">
-                <tr>
-                  <th className="text-left p-3 text-sm font-semibold">Nom</th>
-                  <th className="text-left p-3 text-sm font-semibold">Adresse</th>
-                  <th className="text-left p-3 text-sm font-semibold">Téléphone</th>
-                  <th className="text-center p-3 text-sm font-semibold">Statut</th>
-                  <th className="text-center p-3 text-sm font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {retailers.map((r) => (
-                  <tr key={r.id} className="border-b hover:bg-gray-50">
-                    <td className="p-3 text-sm font-medium">{r.name}</td>
-                    <td className="p-3 text-sm text-gray-600">{r.address || '—'}</td>
-                    <td className="p-3 text-sm text-gray-600">{r.phone || '—'}</td>
-                    <td className="p-3 text-center">
-                      <button
-                        onClick={() => toggleActive(r)}
-                        className={`inline-block px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
-                          r.is_active
-                            ? 'bg-green-100 text-green-800 hover:bg-green-200'
-                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                        }`}
-                      >
-                        {r.is_active ? 'Actif' : 'Inactif'}
-                      </button>
-                    </td>
-                    <td className="p-3 text-center">
-                      <button
-                        onClick={() => openEditModal(r)}
-                        className="text-sm text-violet-400 hover:underline"
-                      >
-                        Éditer
-                      </button>
-                    </td>
+          <>
+            {/* Mobile: cards */}
+            <ul className="sm:hidden flex flex-col gap-2">
+              {retailers.map((r) => (
+                <li key={r.id} className="well p-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 font-semibold text-ink break-words">{r.name}</span>
+                    {statusButton(r)}
+                  </div>
+                  <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                    <dt className="type-label text-xs text-ink-3 pt-0.5">Adresse</dt>
+                    <dd className="min-w-0 break-words text-ink-2">{r.address || '—'}</dd>
+                    <dt className="type-label text-xs text-ink-3 pt-0.5">Téléphone</dt>
+                    <dd className="tabular text-ink-2">{r.phone || '—'}</dd>
+                  </dl>
+                  <div className="mt-3 flex justify-end">
+                    <button type="button" onClick={() => openEditModal(r)} className="btn btn-secondary btn-sm">
+                      <Icon name="edit" className="w-4 h-4" />
+                      Éditer
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Tablet & desktop: table */}
+            <div className="hidden sm:block table-shell">
+              <table className="table-pro">
+                <thead>
+                  <tr>
+                    <th>Nom</th>
+                    <th>Adresse</th>
+                    <th>Téléphone</th>
+                    <th className="text-center">Statut</th>
+                    <th className="text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {retailers.map((r) => (
+                    <tr key={r.id}>
+                      <td className="font-medium text-ink">{r.name}</td>
+                      <td>{r.address || '—'}</td>
+                      <td className="tabular">{r.phone || '—'}</td>
+                      <td className="text-center">{statusButton(r)}</td>
+                      <td className="text-right">
+                        <button type="button" onClick={() => openEditModal(r)} className="btn btn-ghost btn-sm">
+                          <Icon name="edit" className="w-4 h-4" />
+                          Éditer
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
-      </div>
+      </Panel>
 
       {/* Modal Création */}
       <Modal
@@ -335,108 +365,113 @@ function RetailersContent() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1.5 text-gray-700">
-              Nom <span className="text-red-600">*</span>
+            <label htmlFor="retailer-create-name" className="field-label">
+              Nom <span className="text-crit-ink">*</span>
             </label>
             <input
+              id="retailer-create-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+              className="field"
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1.5 text-gray-700">Adresse</label>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="retailer-create-address" className="field-label">Adresse</label>
+              <input
+                id="retailer-create-address"
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="field"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="retailer-create-phone" className="field-label">Téléphone</label>
+              <input
+                id="retailer-create-phone"
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="field"
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1.5 text-gray-700">Téléphone</label>
-            <input
-              type="text"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <input
               type="checkbox"
               id="is_active"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="w-4 h-4 text-violet-600"
+              className="checkbox"
             />
-            <label htmlFor="is_active" className="text-sm text-gray-700">
+            <label htmlFor="is_active" className="text-sm text-ink-2">
               Retailer actif
             </label>
           </div>
 
-          <div className="border-t pt-4">
-            <div className="flex items-center gap-2 mb-4">
+          <div className="hairline" />
+
+          <div>
+            <div className="flex items-center gap-2.5 mb-4">
               <input
                 type="checkbox"
                 id="create_access"
                 checked={createAccess}
                 onChange={(e) => setCreateAccess(e.target.checked)}
-                className="w-4 h-4 text-violet-600"
+                className="checkbox"
               />
-              <label htmlFor="create_access" className="text-sm font-medium text-gray-700">
+              <label htmlFor="create_access" className="text-sm font-medium text-ink">
                 Créer un accès retailer maintenant
               </label>
             </div>
 
             {createAccess && (
-              <div className="space-y-4 pl-6 border-l-2 border-violet-200">
+              <div className="space-y-4 pl-4 border-l-2 border-amber/40">
                 <div>
-                  <label className="block text-sm font-medium mb-1.5 text-gray-700">
-                    Email <span className="text-red-600">*</span>
+                  <label htmlFor="retailer-create-email" className="field-label">
+                    Email <span className="text-crit-ink">*</span>
                   </label>
                   <input
+                    id="retailer-create-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required={createAccess}
-                    className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+                    className="field"
                   />
-                  <p className="text-xs text-gray-600 mt-1.5">
-                    📧 Un email d'invitation sera envoyé à cette adresse
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-3">
+                    <Icon name="info" className="w-3.5 h-3.5 shrink-0" />
+                    Un email d&apos;invitation sera envoyé à cette adresse
                   </p>
                 </div>
               </div>
             )}
           </div>
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-              <p className="text-red-700 text-sm">{error}</p>
-            </div>
-          )}
+          {errorAlert}
 
-          <div className="flex gap-3 pt-4">
+          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
             <button
               type="button"
               onClick={() => setShowCreateModal(false)}
-              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+              className="btn btn-secondary flex-1"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              className="btn btn-primary flex-1"
             >
               {submitting ? (
                 <>
-                  <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  <Spinner />
                   Création...
                 </>
               ) : (
@@ -455,60 +490,61 @@ function RetailersContent() {
       >
         <form onSubmit={handleEdit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1.5 text-gray-700">
-              Nom <span className="text-red-600">*</span>
+            <label htmlFor="retailer-edit-name" className="field-label">
+              Nom <span className="text-crit-ink">*</span>
             </label>
             <input
+              id="retailer-edit-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+              className="field"
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1.5 text-gray-700">Adresse</label>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1.5 text-gray-700">Téléphone</label>
-            <input
-              type="text"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-            />
-          </div>
-
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-              <p className="text-red-700 text-sm">{error}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="retailer-edit-address" className="field-label">Adresse</label>
+              <input
+                id="retailer-edit-address"
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="field"
+              />
             </div>
-          )}
 
-          <div className="flex gap-3 pt-4">
+            <div>
+              <label htmlFor="retailer-edit-phone" className="field-label">Téléphone</label>
+              <input
+                id="retailer-edit-phone"
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="field"
+              />
+            </div>
+          </div>
+
+          {errorAlert}
+
+          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
             <button
               type="button"
               onClick={() => setShowEditModal(false)}
-              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+              className="btn btn-secondary flex-1"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              className="btn btn-primary flex-1"
             >
               {submitting ? (
                 <>
-                  <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  <Spinner />
                   Mise à jour...
                 </>
               ) : (
@@ -517,18 +553,19 @@ function RetailersContent() {
             </button>
           </div>
 
-          <div className="border-t pt-4 mt-4">
-            <button
-              type="button"
-              onClick={() => {
-                setDeletingRetailer(editingRetailer)
-                setShowDeleteConfirm(true)
-              }}
-              className="w-full px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
-            >
-              Supprimer ce retailer
-            </button>
-          </div>
+          <div className="hairline" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setDeletingRetailer(editingRetailer)
+              setShowDeleteConfirm(true)
+            }}
+            className="btn btn-danger-ghost w-full"
+          >
+            <Icon name="trash" className="w-4 h-4" />
+            Supprimer ce retailer
+          </button>
         </form>
       </Modal>
 
@@ -539,36 +576,37 @@ function RetailersContent() {
         title="Confirmer la suppression"
       >
         <div className="space-y-4">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-sm text-red-800">
-              Supprimer <strong>{deletingRetailer?.name}</strong> ? Cette action est irréversible.
-            </p>
-            <p className="text-xs text-red-600 mt-2">
-              Le compte utilisateur associé sera également supprimé.
-            </p>
+          <div className="alert alert-crit">
+            <Icon name="alert" className="w-5 h-5 shrink-0 mt-px" />
+            <div>
+              <p>
+                Supprimer <strong>{deletingRetailer?.name}</strong> ? Cette action est irréversible.
+              </p>
+              <p className="mt-1.5 text-xs opacity-90">
+                Le compte utilisateur associé sera également supprimé.
+              </p>
+            </div>
           </div>
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-              <p className="text-red-700 text-sm">{error}</p>
-            </div>
-          )}
+          {errorAlert}
 
-          <div className="flex gap-3">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <button
+              type="button"
               onClick={() => { setShowDeleteConfirm(false); setError('') }}
-              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+              className="btn btn-secondary flex-1"
             >
               Annuler
             </button>
             <button
+              type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center justify-center"
+              className="btn btn-danger flex-1"
             >
               {deleting ? (
                 <>
-                  <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  <Spinner />
                   Suppression...
                 </>
               ) : (
@@ -586,49 +624,55 @@ function RetailersContent() {
         title="✅ Retailer créé avec succès"
       >
         <div className="space-y-4">
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-            <p className="text-sm text-green-800 mb-2">
-              <strong>Retailer :</strong> {successData?.retailer?.name}
-            </p>
-            {successData?.access && (
-              <>
-                <p className="text-sm text-green-800 mb-1">
-                  <strong>Email :</strong> {successData.access.email}
-                </p>
-                <p className="text-sm text-green-800 mb-3">
-                  📧 <strong>Un email d'invitation a été envoyé</strong>
-                </p>
-                <button
-                  onClick={() => copyToClipboard(successData.access.email)}
-                  className="text-xs px-3 py-1 bg-white border border-green-300 text-green-700 rounded hover:bg-green-50"
-                >
-                  Copier email
-                </button>
-              </>
-            )}
+          <div className="alert alert-ok animate-success">
+            <Icon name="check" className="w-5 h-5 shrink-0 mt-px" />
+            <div className="min-w-0">
+              <p className="mb-1.5">
+                <strong>Retailer :</strong> {successData?.retailer?.name}
+              </p>
+              {successData?.access && (
+                <>
+                  <p className="mb-1 break-all">
+                    <strong>Email :</strong> {successData.access.email}
+                  </p>
+                  <p className="mb-3">
+                    <strong>Un email d&apos;invitation a été envoyé</strong>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(successData.access.email)}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Copier email
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           {successData?.access && (
-            <div className="bg-violet-50 border border-violet-200 rounded-lg p-3">
-              <p className="text-sm text-violet-800">
-                ℹ️ <strong>Prochaines étapes :</strong>
-              </p>
-              <ul className="text-sm text-violet-800 mt-2 space-y-1 list-disc list-inside">
-                <li>Le retailer recevra un email avec un lien d'invitation</li>
-                <li>Il pourra définir son mot de passe via ce lien</li>
-                <li>Il pourra ensuite se connecter à l'application</li>
-              </ul>
+            <div className="alert alert-info">
+              <Icon name="info" className="w-5 h-5 shrink-0 mt-px" />
+              <div>
+                <p className="font-semibold text-ink">Prochaines étapes :</p>
+                <ul className="mt-2 space-y-1 list-disc list-inside">
+                  <li>Le retailer recevra un email avec un lien d&apos;invitation</li>
+                  <li>Il pourra définir son mot de passe via ce lien</li>
+                  <li>Il pourra ensuite se connecter à l&apos;application</li>
+                </ul>
+              </div>
             </div>
           )}
 
           <button
+            type="button"
             onClick={() => setShowSuccess(false)}
-            className="w-full px-4 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700"
+            className="btn btn-primary w-full"
           >
             Fermer
           </button>
         </div>
       </Modal>
-    </div>
+    </>
   )
 }

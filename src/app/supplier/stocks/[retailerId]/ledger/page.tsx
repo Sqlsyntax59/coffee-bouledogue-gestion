@@ -1,11 +1,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import AuthGuard from '@/components/AuthGuard'
 import { supabase } from '@/lib/supabaseClient'
-import { signOut } from '@/lib/auth'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon from '@/components/ui/Icon'
+import { Kpi, LoadingState, fmt } from '@/components/ui/charts'
 
 const movementLabels: Record<string, string> = {
   'CONSIGNMENT_POSTED': 'Livraison',
@@ -14,16 +16,14 @@ const movementLabels: Record<string, string> = {
   'ADJUSTMENT': 'Ajustement',
 }
 
-export default function RetailerLedgerPage() {
-  return (
-    <AuthGuard allowedRoles={['admin']}>
-      <LedgerContent />
-    </AuthGuard>
-  )
+const movementChips: Record<string, string> = {
+  'CONSIGNMENT_POSTED': 'chip-ok',
+  'CONSIGNMENT_CANCELLED': 'chip-crit',
+  'SALE': 'chip-amber',
+  'ADJUSTMENT': 'chip-muted',
 }
 
-function LedgerContent() {
-  const router = useRouter()
+export default function RetailerLedgerPage() {
   const params = useParams()
   const retailerId = params.retailerId as string
 
@@ -101,117 +101,131 @@ function LedgerContent() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
+  // Totals of the movements currently displayed (this page of results)
+  const entries = movements.reduce((s, m) => s + (m.qty_delta > 0 ? m.qty_delta : 0), 0)
+  const exits = movements.reduce((s, m) => s + (m.qty_delta < 0 ? -m.qty_delta : 0), 0)
+  const balance = entries - exits
 
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-6xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Ledger: {retailer?.name}</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
-
-        <nav className="flex gap-4 mb-6 text-sm">
-          <Link href="/supplier/stocks" className="text-violet-400 hover:underline">← Stocks</Link>
-          <Link href={`/supplier/stocks/${retailerId}`} className="text-violet-400 hover:underline">
+    <>
+      <PageHeader
+        title={`Ledger: ${retailer?.name ?? ''}`}
+        description="Historique des mouvements de stock de ce dépôt : livraisons, ventes, ajustements et annulations."
+        back={
+          <Link href="/supplier/stocks" className="btn btn-ghost btn-sm -ml-3">
+            <Icon name="arrowLeft" className="w-4 h-4" />
+            Retour à la vue d’ensemble
+          </Link>
+        }
+        actions={
+          <Link href={`/supplier/stocks/${retailerId}`} className="btn btn-secondary">
+            <Icon name="stock" className="w-4 h-4" />
             Stock actuel
           </Link>
-        </nav>
+        }
+      />
 
-        <div className="flex gap-4 mb-4 items-end">
-          <div>
-            <label className="block text-sm font-medium mb-1">De</label>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="border px-3 py-2 rounded"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">À</label>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="border px-3 py-2 rounded"
-            />
-          </div>
-          <button
-            onClick={loadLedger}
-            className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700"
-          >
-            Filtrer
-          </button>
+      <Panel className="mb-6 animate-rise delay-1" bodyClassName="flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-auto">
+          <label htmlFor="ledger-from" className="field-label">De</label>
+          <input
+            id="ledger-from"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="field sm:w-44"
+          />
         </div>
+        <div className="w-full sm:w-auto">
+          <label htmlFor="ledger-to" className="field-label">À</label>
+          <input
+            id="ledger-to"
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="field sm:w-44"
+          />
+        </div>
+        <button onClick={loadLedger} className="btn btn-primary min-h-[2.75rem]">
+          <Icon name="filter" className="w-4 h-4" />
+          Filtrer
+        </button>
+      </Panel>
 
-        {loadingData ? (
-          <div className="text-center py-8">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-            <p className="text-sm text-gray-400">Chargement...</p>
+      {!loadingData && movements.length > 0 && (
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
+          <Kpi label="Entrées" value={entries} unit="unités" icon="arrowRight" tone="ok" sub="Mouvements affichés" />
+          <Kpi label="Sorties" value={exits} unit="unités" icon="arrowLeft" tone="crit" sub="Mouvements affichés" delay={60} />
+          <div className="col-span-2 lg:col-span-1">
+            <Kpi label="Solde" value={balance} unit="unités" icon="layers" sub="Entrées − sorties" delay={120} />
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <div className="flex justify-between items-center mb-2">
-              <h2 className="font-semibold">Mouvements ({movements.length})</h2>
-              <div className="flex gap-2 items-center">
-                <button
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  disabled={page === 0}
-                  className="px-3 py-1 text-sm border rounded disabled:opacity-30"
-                >
-                  ← Précédent
-                </button>
-                <span className="text-sm text-gray-600">Page {page + 1}</span>
-                <button
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={movements.length < PAGE_SIZE}
-                  className="px-3 py-1 text-sm border rounded disabled:opacity-30"
-                >
-                  Suivant →
-                </button>
-              </div>
-            </div>
-            {movements.length === 0 && <p className="text-sm text-gray-600">Aucun mouvement</p>}
-            {movements.length > 0 && (
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="bg-bd-card text-white">
-                    <th className="border p-2 text-left">Date</th>
-                    <th className="border p-2 text-left">SKU</th>
-                    <th className="border p-2 text-left">Produit</th>
-                    <th className="border p-2 text-left">Type</th>
-                    <th className="border p-2 text-right">Delta</th>
-                    <th className="border p-2 text-left">Note</th>
+        </div>
+      )}
+
+      <Panel
+        className="animate-rise delay-2"
+        title={`Mouvements (${movements.length})`}
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={page === 0}
+              className="btn btn-secondary btn-sm"
+            >
+              <Icon name="arrowLeft" className="w-4 h-4" />
+              Précédent
+            </button>
+            <span className="text-sm text-ink-3 tabular px-1">Page {page + 1}</span>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              disabled={movements.length < PAGE_SIZE}
+              className="btn btn-secondary btn-sm"
+            >
+              Suivant
+              <Icon name="arrowRight" className="w-4 h-4" />
+            </button>
+          </div>
+        }
+      >
+        {loadingData && <LoadingState rows={6} />}
+        {!loadingData && movements.length === 0 && (
+          <p className="py-6 text-center text-sm text-ink-3">Aucun mouvement</p>
+        )}
+        {!loadingData && movements.length > 0 && (
+          <div className="table-shell">
+            <table className="table-pro">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>SKU</th>
+                  <th>Produit</th>
+                  <th>Type</th>
+                  <th className="text-right">Delta</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movements.map((m) => (
+                  <tr key={m.id}>
+                    <td className="whitespace-nowrap tabular">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
+                    <td className="text-ink-3 tabular">{m.sku}</td>
+                    <td className="text-ink font-medium">{m.productName}</td>
+                    <td>
+                      <span className={`chip ${movementChips[m.movement_type] || 'chip-muted'}`}>
+                        {movementLabels[m.movement_type] || m.movement_type}
+                      </span>
+                    </td>
+                    <td className={`text-right type-numeral ${m.qty_delta >= 0 ? 'text-ok-ink' : 'text-crit-ink'}`}>
+                      {m.qty_delta >= 0 ? '+' : ''}{fmt(m.qty_delta)}
+                    </td>
+                    <td className="text-xs text-ink-3">{m.note || '-'}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {movements.map((m) => (
-                    <tr key={m.id}>
-                      <td className="border p-2">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
-                      <td className="border p-2">{m.sku}</td>
-                      <td className="border p-2">{m.productName}</td>
-                      <td className="border p-2 text-xs">{movementLabels[m.movement_type] || m.movement_type}</td>
-                      <td className={`border p-2 text-right font-semibold ${m.qty_delta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {m.qty_delta >= 0 ? '+' : ''}{m.qty_delta}
-                      </td>
-                      <td className="border p-2 text-xs text-gray-600">{m.note || '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-      </div>
-    </div>
+      </Panel>
+    </>
   )
 }

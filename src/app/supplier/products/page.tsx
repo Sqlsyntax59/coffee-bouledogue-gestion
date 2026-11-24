@@ -1,30 +1,22 @@
 'use client'
 
 import { useState, useEffect, useRef, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
-import AuthGuard from '@/components/AuthGuard'
-import NavSupplier from '@/components/NavSupplier'
 import { supabase } from '@/lib/supabaseClient'
-import { signOut } from '@/lib/auth'
 import { compressImage } from '@/lib/imageUtils'
 import { thumbUrl } from '@/lib/thumbUrl'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon from '@/components/ui/Icon'
+import { Kpi, LoadingState, SkeletonBlock } from '@/components/ui/charts'
 
 export default function ProductsPage() {
-  return (
-    <AuthGuard allowedRoles={['admin']}>
-      <ProductsContent />
-    </AuthGuard>
-  )
-}
-
-function ProductsContent() {
-  const router = useRouter()
   const [products, setProducts] = useState<any[]>([])
   const [sku, setSku] = useState('')
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
+  const [fileName, setFileName] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -86,6 +78,7 @@ function ProductsContent() {
       setSku('')
       setName('')
       if (fileRef.current) fileRef.current.value = ''
+      setFileName('')
       loadProducts()
     } catch (err: any) {
       setMessage(`Erreur: ${err.message || 'Échec de la création'}`)
@@ -157,131 +150,167 @@ function ProductsContent() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
-
-  if (loadingData) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-          <p className="text-sm text-gray-400">Chargement...</p>
-        </div>
-      </div>
-    )
-  }
+  const activeCount = products.filter((p) => p.is_active).length
+  const withThumb = products.filter((p) => p.thumbnail_path).length
+  const isError = message.startsWith('Erreur')
+  const isPending = message === 'Upload en cours...'
 
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Produits</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
+    <>
+      <PageHeader
+        title="Produits"
+        description="Le catalogue partagé avec tous les dépôts. Désactivez une référence pour la retirer des saisies sans toucher à l’historique."
+      />
 
-        <NavSupplier />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+        {loadingData ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <SkeletonBlock key={i} className={`h-[148px] rounded-panel ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}`} />
+          ))
+        ) : (
+          <>
+            <Kpi label="Références" value={products.length} icon="box" sub="Au catalogue" />
+            <Kpi label="Actives" value={activeCount} icon="check" tone="ok" sub={`${products.length - activeCount} désactivée${products.length - activeCount > 1 ? 's' : ''}`} delay={60} />
+            <div className="col-span-2 sm:col-span-1">
+              <Kpi label="Avec miniature" value={withThumb} icon="image" sub={`${products.length - withThumb} sans image`} delay={120} />
+            </div>
+          </>
+        )}
+      </div>
 
-        <form onSubmit={handleCreate} className="mb-6 space-y-2">
-          <h2 className="font-semibold">Créer un produit</h2>
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              placeholder="SKU"
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              required
-              className="border px-3 py-2 rounded flex-1 min-w-[120px]"
-            />
-            <input
-              type="text"
-              placeholder="Nom"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="border px-3 py-2 rounded flex-1 min-w-[120px]"
-            />
-            <label className="flex items-center gap-1 text-sm text-gray-500 cursor-pointer border px-3 py-2 rounded hover:bg-gray-50">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-              Miniature
+      <Panel className="mb-6 animate-rise delay-1" title="Créer un produit">
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:items-end">
+            <div>
+              <label htmlFor="product-sku" className="field-label">SKU</label>
+              <input
+                id="product-sku"
+                type="text"
+                placeholder="SKU"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                required
+                className="field"
+              />
+            </div>
+            <div>
+              <label htmlFor="product-name" className="field-label">Nom</label>
+              <input
+                id="product-name"
+                type="text"
+                placeholder="Nom"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="field"
+              />
+            </div>
+            <label className="btn btn-secondary cursor-pointer min-h-[2.75rem] min-w-0 focus-within:ring-2 focus-within:ring-amber">
+              <Icon name="image" className="w-4 h-4 shrink-0" />
+              <span className="truncate max-w-[14rem]">{fileName || 'Miniature'}</span>
               <input
                 ref={fileRef}
                 type="file"
                 accept="image/*"
-                className="hidden"
+                className="sr-only"
+                onChange={(e) => setFileName(e.target.files?.[0]?.name || '')}
               />
             </label>
             <button
               type="submit"
               disabled={loading}
-              className="bg-violet-600 text-white px-4 py-2 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+              className="btn btn-primary min-h-[2.75rem]"
             >
               {loading ? (
                 <>
-                  <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />
                   Ajout...
                 </>
               ) : (
-                'Ajouter'
+                <>
+                  <Icon name="plus" className="w-4 h-4" />
+                  Ajouter
+                </>
               )}
             </button>
           </div>
           {message && (
-            <p className={`text-sm ${message.startsWith('Erreur') ? 'text-red-600' : 'text-green-600'}`}>
-              {message}
-            </p>
+            <div className={`alert ${isError ? 'alert-crit' : isPending ? 'alert-info' : 'alert-ok'}`} role="status">
+              <Icon name={isError ? 'alert' : isPending ? 'info' : 'check'} className="w-5 h-5 shrink-0 mt-px" />
+              <p>{message}</p>
+            </div>
           )}
         </form>
+      </Panel>
 
-        <div>
-          <h2 className="font-semibold mb-2">Liste des produits</h2>
-          {products.length === 0 && <p className="text-sm text-gray-600">Aucun produit</p>}
-          <ul className="space-y-2">
+      <Panel className="animate-rise delay-2" title="Liste des produits" description="Cliquez sur une vignette pour la remplacer.">
+        {loadingData && <LoadingState rows={6} />}
+        {!loadingData && products.length === 0 && (
+          <div className="flex flex-col items-center text-center py-10 gap-3">
+            <span className="inline-flex w-12 h-12 items-center justify-center rounded-full bg-amber/10 text-amber-ink ring-1 ring-amber/30">
+              <Icon name="box" className="w-6 h-6" />
+            </span>
+            <p className="text-sm text-ink-2">Aucun produit</p>
+          </div>
+        )}
+        {!loadingData && products.length > 0 && (
+          <ul className="flex flex-col divide-y divide-metal/15">
             {products.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 border-b pb-2">
+              <li
+                key={p.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
+              >
                 <button
+                  type="button"
                   onClick={() => handleThumbnailChange(p.id)}
-                  className="flex-shrink-0 w-10 h-10 rounded bg-gray-100 overflow-hidden border hover:ring-2 hover:ring-violet-400 transition-all"
+                  className="group relative w-11 h-11 shrink-0 rounded-ctrl overflow-hidden bg-metal/15 ring-1 ring-metal/25 transition-shadow hover:ring-2 hover:ring-amber/60"
                   title="Changer la miniature"
+                  aria-label={`Changer la miniature de ${p.sku}`}
                 >
                   {p.thumbnail_path ? (
                     <img
                       src={thumbUrl(p.thumbnail_path)!}
-                      alt={p.name}
+                      alt=""
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 m-auto text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                    <span className="w-full h-full flex items-center justify-center text-ink-3">
+                      <Icon name="image" className="w-5 h-5" />
+                    </span>
                   )}
+                  <span className="absolute inset-0 flex items-center justify-center bg-canvas/60 text-amber-ink opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true">
+                    <Icon name="edit" className="w-4 h-4" />
+                  </span>
                 </button>
-                <span className={`flex-1 ${p.is_active ? '' : 'line-through text-gray-400'}`}>
-                  {p.sku} - {p.name}
-                </span>
-                <div className="flex gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className={`font-medium break-words ${p.is_active ? 'text-ink' : 'line-through text-ink-3'}`}>{p.name}</span>
+                    <span className={`chip ${p.is_active ? 'chip-ok' : 'chip-muted'}`}>{p.is_active ? 'Actif' : 'Inactif'}</span>
+                  </div>
+                  <div className="text-xs text-ink-3 tabular">{p.sku}</div>
+                </div>
+                <div className="col-span-2 sm:col-span-1 flex justify-end gap-1.5">
                   <button
+                    type="button"
                     onClick={() => toggleActive(p.id, p.is_active)}
-                    className="text-sm text-violet-400 hover:underline"
+                    className="btn btn-ghost btn-sm"
                   >
                     {p.is_active ? 'Désactiver' : 'Activer'}
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDelete(p.id, p.sku)}
-                    className="text-sm text-red-600 hover:underline"
+                    className="btn btn-danger-ghost btn-sm"
                   >
+                    <Icon name="trash" className="w-4 h-4" />
                     Supprimer
                   </button>
                 </div>
               </li>
             ))}
           </ul>
-        </div>
-      </div>
-    </div>
+        )}
+      </Panel>
+    </>
   )
 }
