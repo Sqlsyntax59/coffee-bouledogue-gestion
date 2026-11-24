@@ -21,7 +21,10 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 13. `fix/a11y-modal` — UX-02 (part de `chore/ci-node`).
 14. `fix/cancel-consignment-stock-guard` — BIZ-01, migration `0022` (part de `fix/rpc-create-consignment-guard`, donc après la branche 7).
 15. `refactor/require-admin` — ARCH-01 / QUAL-01 (part de `chore/ci-node`).
-16. `docs/beta-next` — ces rapports.
+16. `fix/cron-retry-failed` — OPS-02 (part de `fix/cron-vercel-auth`, donc après la branche 5).
+17. `fix/delete-retailer-atomic` — ARCH-02, migration `0023` (part de `refactor/require-admin`, donc après la branche 15).
+18. `test/autonomous-e2e-seed` — E2E autonomes, identifiants hors du code (part de `chore/ci-node`).
+19. `docs/beta-next` — ces rapports.
 (`test/local-integration` regroupe tout, à des fins de test local ; ne pas merger.)
 
 ## Phase 1 — Bloquants bêta (P0/P1)
@@ -31,19 +34,20 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 | Appliquer `0021` sur le **staging**, tester, puis planifier la production | SEC-01 | accès Supabase staging | **oui** (migration) |
 | Vérifier côté Vercel que le cron s'exécute (logs) | OPS-01 | déploiement de la branche | oui |
 | Changer les mots de passe des comptes de test ; passer les e2e/scripts en variables d'env | SEC-02 | — | **oui** (comptes) |
-| Appliquer `0022` (garde de stock négatif à l'annulation) après `0021`, sur staging puis production | BIZ-01 | `0021` | **oui** (migration) |
+| Appliquer `0022` (garde de stock négatif à l'annulation) puis `0023` (suppression atomique d'un détaillant) après `0021`, sur staging puis production | BIZ-01, ARCH-02 | `0021` | **oui** (migrations) |
 | Trancher la règle des ajustements positifs | BIZ-02 | — | **oui** (décision métier) |
 | Rejouer E2E + RLS + concurrence sur le **staging** (déjà verts en local) | TEST-01 | clés staging | oui |
-| Seed autonome (comptes, livraison postée, données attendues par les E2E) | TEST-02 | — | non |
+| ~~Seed autonome~~ fait : `npm run seed:e2e` (`test/autonomous-e2e-seed`) | TEST-02 | — | non |
+| Retirer les identifiants restants des 9 scripts et des docs d'archive, et changer les mots de passe | SEC-02 | — | **oui** (mots de passe) |
 | Tester le Service Worker v2 dans un navigateur (hors ligne après déconnexion) | SEC-08 | merge de la branche | non |
 
 ## Phase 2 — Durcissement (P2)
 
 - ~~Helper `requireAdmin` + validation des entrées (ARCH-01, QUAL-01)~~ : fait (`refactor/require-admin`).
-- RPC transactionnelle `delete_retailer` (ARCH-02).
+- ~~RPC transactionnelle `delete_retailer` (ARCH-02)~~ : faite (`fix/delete-retailer-atomic`, migration `0023`).
 - Retirer INSERT/DELETE directs sur `stock_movements`, interdire UPDATE (SEC-04).
 - Rate limiting adapté au serverless (SEC-03).
-- Relance des rappels cron en échec (OPS-02).
+- ~~Relance des rappels cron en échec (OPS-02)~~ : faite (`fix/cron-retry-failed`).
 - Ajouter script `lint` et une étape CI de tests sur Supabase local (`supabase start`) pour sortir de la dépendance au staging.
 - Étudier une CSP (Sentry, Supabase, images).
 

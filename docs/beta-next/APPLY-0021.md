@@ -2,6 +2,8 @@
 
 À exécuter **par le propriétaire**, d'abord sur le **staging**, puis en production. Aucune de ces étapes n'a été jouée par l'assistant sur un environnement réel.
 
+> **`0023_delete_retailer_atomic.sql`** (ARCH-02, branche `fix/delete-retailer-atomic`) s'applique après `0022` ; elle ajoute la RPC `delete_retailer_if_empty`, réservée au `service_role`. Elle est utilisée par la route `delete-retailer` de la branche `fix/delete-retailer-atomic` : **appliquer `0023` avant de déployer ce code**, sinon la suppression d'un détaillant renverra une erreur 500. Vérification après application : `SELECT grantee FROM information_schema.routine_privileges WHERE routine_name = 'delete_retailer_if_empty'` ne doit lister que `service_role` (et le propriétaire).
+>
 > La migration `0022_cancel_consignment_stock_guard.sql` (BIZ-01, branche `fix/cancel-consignment-stock-guard`) s'applique de la même façon, **après** `0021`. Elle remplace le corps de `cancel_consignment` (refus si l'annulation rend le stock négatif). Elle a été testée sur base locale : sans elle, annuler une livraison dont le stock a été vendu fait passer le stock de 6 à −4. Pour la vérifier après application : annuler une livraison dont une partie a été vendue doit renvoyer « Cannot cancel: … negative stock ».
 
 La migration (`supabase/migrations/0021_secure_create_consignment.sql`) est non destructive : elle remplace le corps de `create_consignment` et ajuste des droits `EXECUTE`. Aucune table ni donnée n'est modifiée. Elle a été appliquée et testée sur une base locale (21 migrations, RLS 14/14).
