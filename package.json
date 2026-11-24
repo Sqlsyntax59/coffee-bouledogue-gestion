@@ -13,7 +13,8 @@
     "test:e2e": "npx playwright test",
     "test:e2e:ui": "npx playwright test --ui",
     "onboard": "ts-node scripts/onboard-retailer.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed:e2e": "ts-node scripts/seed-e2e.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.39.0",
