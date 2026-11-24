@@ -61,7 +61,8 @@ function SalesReportContent() {
     }
   }, [retailerId, periodStart, periodEnd])
 
-  async function checkExistingReport() {
+  // keepMessage: after a submit/delete, do not overwrite the success message
+  async function checkExistingReport(keepMessage = false) {
     if (!retailerId || !periodStart || !periodEnd) return
 
     setCheckingReport(true)
@@ -88,12 +89,14 @@ function SalesReportContent() {
         })
         setSales(salesMap)
         setNote(report.note || '')
-        setMessage(`ℹ️ Rapport existant trouvé (${new Date(report.created_at).toLocaleString('fr-FR')}) - Modifiez les dates pour créer un nouveau rapport`)
+        if (!keepMessage) {
+          setMessage(`ℹ️ Rapport existant trouvé (${new Date(report.created_at).toLocaleString('fr-FR')}) - Modifiez les dates pour créer un nouveau rapport`)
+        }
       } else {
         setExistingReport(null)
         setSales({})
         setNote('')
-        setMessage('')
+        if (!keepMessage) setMessage('')
       }
     } catch (err: any) {
       // No report found (404) is normal
@@ -179,12 +182,13 @@ function SalesReportContent() {
       if (error) throw error
 
       setMessage('✓ Déclaration de ventes enregistrée avec succès')
-      setTimeout(() => setMessage(''), 3000)
+      // Only clear our own message: a later message (e.g. deletion) must survive
+      setTimeout(() => setMessage((m) => (m.startsWith('✓ Déclaration') ? '' : m)), 3000)
       setSales({})
       setNote('')
       // Reload stock and check for new report
       await loadStock(retailerId)
-      await checkExistingReport()
+      await checkExistingReport(true)
     } catch (err: any) {
       console.error('Sales report error:', err)
 
@@ -243,8 +247,8 @@ function SalesReportContent() {
 
       await loadStock(retailerId!)
 
-      // Re-check to ensure report is really gone
-      await checkExistingReport()
+      // Re-check to ensure report is really gone (keep the success message)
+      await checkExistingReport(true)
     } catch (err: any) {
       console.error('Delete error:', err)
       setMessage(`Erreur lors de la suppression: ${err.message || 'Erreur inconnue'}`)
