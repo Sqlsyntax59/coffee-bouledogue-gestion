@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { RETAILER_NAME } from './credentials'
 
 test.describe('Supplier - Dashboard', () => {
   test('dashboard loads with retailers', async ({ page }) => {
@@ -7,7 +8,7 @@ test.describe('Supplier - Dashboard', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard Fournisseur' })).toBeVisible({ timeout: 10_000 })
 
     // At least one retailer visible
-    await expect(page.getByText('chez gerald')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText(RETAILER_NAME).first()).toBeVisible({ timeout: 10_000 })
   })
 
   test('nav links are present', async ({ page }) => {

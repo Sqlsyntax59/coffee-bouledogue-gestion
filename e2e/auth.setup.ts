@@ -1,5 +1,6 @@
 import { test as setup, expect } from '@playwright/test'
 import path from 'path'
+import { RETAILER, SUPPLIER } from './credentials'
 
 const RETAILER_FILE = path.join(__dirname, '../.auth/retailer.json')
 const SUPPLIER_FILE = path.join(__dirname, '../.auth/supplier.json')
@@ -7,8 +8,8 @@ const SUPPLIER_FILE = path.join(__dirname, '../.auth/supplier.json')
 setup('authenticate retailer', async ({ page }) => {
   await page.goto('/login')
   await page.locator('input[type="email"]').waitFor({ timeout: 15_000 })
-  await page.locator('input[type="email"]').fill('contact@coffee-bouledogue.fr')
-  await page.locator('input[type="password"]').fill('Bouledogue2026!')
+  await page.locator('input[type="email"]').fill(RETAILER.email)
+  await page.locator('input[type="password"]').fill(RETAILER.password)
   await page.getByRole('button', { name: 'Se connecter' }).click()
 
   await page.waitForURL('**/retailer/**', { timeout: 15_000 })
@@ -18,8 +19,8 @@ setup('authenticate retailer', async ({ page }) => {
 setup('authenticate supplier', async ({ page }) => {
   await page.goto('/login')
   await page.locator('input[type="email"]').waitFor({ timeout: 15_000 })
-  await page.locator('input[type="email"]').fill('maleocokesix@gmail.com')
-  await page.locator('input[type="password"]').fill('password123')
+  await page.locator('input[type="email"]').fill(SUPPLIER.email)
+  await page.locator('input[type="password"]').fill(SUPPLIER.password)
   await page.getByRole('button', { name: 'Se connecter' }).click()
 
   await expect(page.getByRole('heading', { name: 'Dashboard Fournisseur' })).toBeVisible({ timeout: 30_000 })

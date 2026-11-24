@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test'
+import { RETAILER } from './credentials'
 
 test.describe('Authentication', () => {
   test('login retailer redirects to stock page', async ({ page }) => {
     await page.goto('/login')
     await page.locator('input[type="email"]').waitFor({ timeout: 15_000 })
-    await page.locator('input[type="email"]').fill('contact@coffee-bouledogue.fr')
-    await page.locator('input[type="password"]').fill('Bouledogue2026!')
+    await page.locator('input[type="email"]').fill(RETAILER.email)
+    await page.locator('input[type="password"]').fill(RETAILER.password)
     await page.getByRole('button', { name: 'Se connecter' }).click()
 
     await page.waitForURL('**/retailer/**', { timeout: 15_000 })
@@ -15,7 +16,7 @@ test.describe('Authentication', () => {
   test('login with wrong password shows error', async ({ page }) => {
     await page.goto('/login')
     await page.locator('input[type="email"]').waitFor({ timeout: 15_000 })
-    await page.locator('input[type="email"]').fill('contact@coffee-bouledogue.fr')
+    await page.locator('input[type="email"]').fill(RETAILER.email)
     await page.locator('input[type="password"]').fill('wrongpassword')
     await page.getByRole('button', { name: 'Se connecter' }).click()
 
