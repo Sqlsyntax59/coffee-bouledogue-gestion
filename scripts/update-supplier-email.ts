@@ -24,7 +24,11 @@ const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 })
 
 const OLD_EMAIL = 'supplier@test.local'
-const NEW_EMAIL = 'maleocokesix@gmail.com'
+// New email comes from the environment: never hard-code a real address here.
+const NEW_EMAIL = process.env.NEW_SUPPLIER_EMAIL
+if (!NEW_EMAIL) {
+  throw new Error('Set NEW_SUPPLIER_EMAIL to the new supplier email address')
+}
 
 async function run() {
   console.log('🔄 Updating supplier email...\n')
@@ -68,7 +72,7 @@ async function run() {
   console.log(`   Confirmed: ${updatedUser.user.email_confirmed_at ? 'Yes' : 'No'}`)
 
   console.log('\n🎉 DONE - You can now login with:', NEW_EMAIL)
-  console.log('   Password: password123 (unchanged)')
+  console.log('   Password: unchanged')
 }
 
 run().catch(err => {

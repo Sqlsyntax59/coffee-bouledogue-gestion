@@ -10,7 +10,7 @@
 ### 1. Workflow Supplier (Admin) ✅
 
 #### Login Supplier
-- ✅ Login avec `supplier@test.local` / `password123`
+- ✅ Login avec `supplier@test.local` / `<mot de passe de test>`
 - ✅ Redirect automatique vers `/supplier`
 - ✅ Dashboard affiche tous les retailers avec stock temps réel
 
@@ -63,7 +63,7 @@
 
 #### Login Retailer
 - ❌ Login `teste2e@retailer.local` / `Xm54wF$ctaqm` : **Échec** (compte non créé dans Auth)
-- ✅ Fallback : Login `retailerA@test.local` / `password123` : **Succès**
+- ✅ Fallback : Login `retailerA@test.local` / `<mot de passe de test>` : **Succès**
 - ✅ Redirect automatique vers `/retailer`
 
 #### Dashboard Retailer

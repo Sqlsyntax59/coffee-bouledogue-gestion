@@ -26,6 +26,11 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
 }
 
+// This seed creates accounts with a well-known test password: local database only.
+if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(SUPABASE_URL) && process.env.ALLOW_REMOTE_SEED !== '1') {
+  throw new Error(`Refusing to seed a non-local Supabase (${SUPABASE_URL}). Set ALLOW_REMOTE_SEED=1 to override (not for production).`)
+}
+
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
 
 // -----------------------------------------------------------------------------

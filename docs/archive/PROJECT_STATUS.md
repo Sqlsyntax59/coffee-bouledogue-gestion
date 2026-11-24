@@ -240,15 +240,13 @@ npx tsx scripts/check-migrations.ts
 ```
 Supplier:
   email: supplier@test.local
-  password: password123
-
+  password: <mot de passe de test>
 Retailer A:
   email: retailerA@test.local
-  password: password123
-
+  password: <mot de passe de test>
 Retailer B:
   email: retailerB@test.local
-  password: password123
+  password: <mot de passe de test>
 ```
 
 ### Workflow Typique
