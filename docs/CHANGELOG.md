@@ -6,6 +6,41 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [1.4.0-beta.1] - 2026-11-24 (non publiée)
+
+Version de consolidation : modernisation, correctifs de sécurité et d'intégrité, environnement de test reproductible. Détail, preuves et priorités : `docs/beta-next/` (AUDIT, TEST-REPORT, SECURITY-REPORT, GO-NO-GO). Ordre d'application des migrations : `docs/beta-next/APPLY-MIGRATIONS.md`.
+
+> `beta/v1.3.0-beta` (tag du 2026-11-24) ne contenait que des mises à jour de dépendances dans les plages existantes ; elles sont reprises ici par-dessus Next 16. Cette version porte donc le numéro suivant (1.4.0-beta.1) et le tag `v1.3.0-beta` n'est ni déplacé ni supprimé.
+
+### Security
+- **SEC-01 (P0)** — migration 0021 : `create_consignment` était exécutable sans autorisation (appel anonyme compris) ; garde `is_supplier()`, validation des quantités, `REVOKE` PUBLIC/anon sur les RPC.
+- Migration 0024 : `statement_lines` et `ledger_statement_lines` ne sont plus exécutables par anon ; privilèges par défaut durcis.
+- **SEC-08** — le Service Worker ne met plus en cache que les ressources statiques (les pages connectées restaient lisibles hors ligne après déconnexion).
+- **SEC-02** — identifiants de test retirés des E2E, scripts et docs d'archive ; les scripts de seed refusent toute base non locale. *Action propriétaire : changer les mots de passe des comptes réels.*
+- `supabase/.temp` (référence du projet de production) n'est plus suivi par git.
+- Erreurs d'invitation et validation des entrées des routes `/api/admin/*` ; garde d'authentification admin unique (`src/lib/adminApi.ts`).
+
+### Fixed
+- **OPS-01 (P0)** — le cron acceptait uniquement `x-cron-secret` alors que Vercel Cron envoie `Authorization: Bearer` : les rappels mensuels étaient probablement rejetés (401).
+- **OPS-02** — un rappel e-mail en échec est retenté à l'exécution suivante.
+- **BIZ-01** — migration 0022 : l'annulation d'une livraison dont le stock a été vendu rendait le stock négatif ; elle est désormais refusée.
+- **ARCH-02** — migration 0023 : suppression d'un détaillant atomique (une seule transaction), compte Auth supprimé en dernier.
+- **AUTH-01** — plus de boucle de redirection pour un utilisateur connecté sans profil.
+- **UX-05** — le message de confirmation de la page ventes n'était jamais visible après l'enregistrement.
+- **UX-01 / UX-02** — zoom mobile autorisé ; `Modal` accessible (rôle `dialog`, focus piégé et restitué, bouton de fermeture nommé).
+
+### Changed
+- Next.js 15 → **16.4.6** ; `middleware.ts` → `proxy.ts` ; React 19.3, `@supabase/supabase-js` 2.119, Sentry 10.78 et dépendances mises à jour dans leurs plages (npm audit : 34 → 5 vulnérabilités modérées, toutes dans la chaîne de build du plugin Sentry).
+- Node **24 LTS** (`.nvmrc`, CI) ; `engines`: `>=22 <27` avec `engine-strict` (Node 27 alpha fait planter `next dev`).
+- CI : étape `typecheck` ajoutée.
+
+### Added
+- `npm run seed:local` (jeu de données local complet), `npm run verify:local` (validation complète sur base Supabase locale vierge).
+- Suites de tests : migrations (`scripts/migration-tests.ts`), RPC/ledger (`scripts/ledger-tests.ts`), API admin, cron, sécurité navigateur et responsive (Playwright) ; tests RLS mis à jour.
+- Spécification BIZ-02 (ajustements avec validation fournisseur) et tests associés, **non implémentés** : `docs/beta-next/BIZ-02-SPEC.md`.
+
+---
+
 ## [1.2.0] - 2026-02-24
 
 ### Added
