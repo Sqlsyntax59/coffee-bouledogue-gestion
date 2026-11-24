@@ -9,6 +9,7 @@ import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
 import { Kpi, LoadingState, SkeletonBlock, fmt } from '@/components/ui/charts'
+import { fetchEffectivePrices, formatEUR, formatEURCompact } from '@/lib/money'
 
 type StockRow = { product_id: string; qty_on_hand: number; sku: string; name: string; thumbnail_path: string | null }
 
@@ -21,6 +22,7 @@ export default function RetailerStockDetailPage() {
   const [retailer, setRetailer] = useState<any>(null)
   const [stocks, setStocks] = useState<StockRow[]>([])
   const [loadingData, setLoadingData] = useState(true)
+  const [prices, setPrices] = useState<Map<string, number>>(new Map())
 
   useEffect(() => {
     async function load() {
@@ -34,6 +36,13 @@ export default function RetailerStockDetailPage() {
 
         if (rErr) throw rErr
         setRetailer(ret)
+
+        // Effective HT prices for this depot (supplier-only tables)
+        try {
+          setPrices(await fetchEffectivePrices(retailerId))
+        } catch (e) {
+          console.error(e)
+        }
 
         // Load current stock per product
         const { data: stockData, error: sErr } = await supabase
@@ -77,6 +86,9 @@ export default function RetailerStockDetailPage() {
   const inStock = stocks.filter((s) => s.qty_on_hand > 0).length
   const low = stocks.filter((s) => s.qty_on_hand > 0 && s.qty_on_hand <= LOW_STOCK).length
   const max = Math.max(1, ...stocks.map((s) => s.qty_on_hand))
+  const valueOf = (s: StockRow) => (s.qty_on_hand > 0 ? s.qty_on_hand * (prices.get(s.product_id) ?? 0) : 0)
+  const stockValue = stocks.reduce((sum, s) => sum + valueOf(s), 0)
+  const unpriced = stocks.filter((s) => s.qty_on_hand > 0 && !prices.has(s.product_id)).length
 
   return (
     <>
@@ -90,20 +102,34 @@ export default function RetailerStockDetailPage() {
           </Link>
         }
         actions={
-          <Link href={`/supplier/stocks/${retailerId}/ledger`} className="btn btn-secondary">
-            <Icon name="ledger" className="w-4 h-4" />
-            Voir ledger
-          </Link>
+          <>
+            <Link href={`/supplier/retailers/${retailerId}/prices`} className="btn btn-outline">
+              <Icon name="file" className="w-4 h-4" />
+              Tarifs du dépôt
+            </Link>
+            <Link href={`/supplier/stocks/${retailerId}/ledger`} className="btn btn-secondary">
+              <Icon name="ledger" className="w-4 h-4" />
+              Voir ledger
+            </Link>
+          </>
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {loadingData ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <SkeletonBlock key={i} className={`h-[148px] rounded-panel ${i === 2 ? 'col-span-2 lg:col-span-1' : ''}`} />
-          ))
+          Array.from({ length: 4 }).map((_, i) => <SkeletonBlock key={i} className="h-[148px] rounded-panel" />)
         ) : (
           <>
+            <div className="col-span-2 lg:col-span-1 glass p-4 sm:p-5 animate-rise flex flex-col min-h-[104px] sm:min-h-[148px]" data-glow="">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[13px] sm:text-sm text-ink-2">Valeur du stock (HT)</span>
+                <span className="icon-tile !hidden sm:!inline-flex !w-9 !h-9"><Icon name="layers" className="w-[18px] h-[18px]" /></span>
+              </div>
+              <div className="mt-2 sm:mt-3 type-numeral text-[26px] sm:text-[30px] leading-none text-amber-ink">{formatEURCompact(stockValue)}</div>
+              <div className="mt-auto pt-2 text-xs text-ink-3">
+                {unpriced > 0 ? `${unpriced} produit${unpriced > 1 ? 's' : ''} sans prix (compté${unpriced > 1 ? 's' : ''} 0 €)` : 'Au prix appliqué à ce dépôt'}
+              </div>
+            </div>
             <Kpi label="Unités en stock" value={total} icon="layers" sub="Tous produits confondus" />
             <Kpi label="Références" value={inStock} icon="box" sub={`sur ${stocks.length} suivies`} delay={60} />
             <div className="col-span-2 lg:col-span-1">
@@ -143,7 +169,10 @@ export default function RetailerStockDetailPage() {
                     <div className="text-xs text-ink-3">{s.sku}</div>
                     <Meter value={s.qty_on_hand} max={max} />
                   </div>
-                  <QtyBadge qty={s.qty_on_hand} />
+                  <div className="flex flex-col items-end gap-1">
+                    <QtyBadge qty={s.qty_on_hand} />
+                    <span className="text-xs tabular text-ink-3">{prices.has(s.product_id) ? formatEUR(valueOf(s)) : 'Sans prix'}</span>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -158,19 +187,31 @@ export default function RetailerStockDetailPage() {
                     <th>Produit</th>
                     <th className="w-[34%]">Niveau</th>
                     <th className="text-right">Quantité</th>
+                    <th className="text-right">Prix HT</th>
+                    <th className="text-right">Valeur HT</th>
                   </tr>
                 </thead>
                 <tbody>
                   {stocks.map((s) => (
                     <tr key={s.product_id}>
                       <td><Thumb path={s.thumbnail_path} name={s.name} /></td>
-                      <td className="text-ink-3 tabular">{s.sku}</td>
+                      <td className="text-ink-3 tabular whitespace-nowrap">{s.sku}</td>
                       <td className="text-ink font-medium">{s.name}</td>
                       <td><Meter value={s.qty_on_hand} max={max} /></td>
                       <td className="text-right"><QtyBadge qty={s.qty_on_hand} /></td>
+                      <td className="text-right tabular">
+                        {prices.has(s.product_id) ? formatEUR(prices.get(s.product_id)) : <span className="chip chip-crit">Sans prix</span>}
+                      </td>
+                      <td className="text-right tabular text-ink">{formatEUR(valueOf(s))}</td>
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={6}>Total</td>
+                    <td className="text-right tabular qty-amber">{formatEUR(stockValue)}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </>

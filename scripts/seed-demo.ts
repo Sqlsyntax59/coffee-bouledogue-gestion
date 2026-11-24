@@ -85,18 +85,14 @@ async function main() {
     return id
   }
 
-  // --- Livraisons ---------------------------------------------------------
-  // Le Cèdre : 2 livraisons validées, 1 brouillon, 1 annulée
-  await deliver(0, day(-70), 'Première livraison de la saison', items([0,1,2,3,4,5,6,7,8,9,10,11], [24,18,30,30,20,36,24,20,20,40,30,24]), true)
-  await deliver(0, day(-30), 'Réassort automne', items([5,6,12,13,14,15,16,17], [24,12,20,18,18,30,20,20]), true)
-  await deliver(0, day(-2), 'Livraison en préparation (brouillon)', items([18,19], [24,24]), false)
-  const cancelled = await deliver(0, day(-45), 'Erreur de commande, annulée', items([18], [6]), true)
-  await ok(sup.rpc('cancel_consignment', { p_consignment_id: cancelled, p_reason: 'Livraison saisie en double' }), 'cancel_consignment')
-  // Épicerie du Marais : 1 livraison validée + 1 brouillon
-  await deliver(1, day(-60), 'Ouverture du dépôt', items([0,2,3,5,7,9,11,13,15,17,19], [12,24,24,24,20,30,24,12,24,20,20]), true)
-  await deliver(1, day(-1), 'Réassort à valider', items([5,9], [12,12]), false)
-  // Comptoir Bio Lumière : 1 livraison validée récente, aucune vente ce mois-ci
-  await deliver(2, day(-20), 'Démarrage du dépôt', items([1,4,6,8,10,12,14,16,18], [12,12,12,12,24,12,12,12,12]), true)
+  // --- Tarifs HT (BIZ-03) : prix par défaut + exceptions pour le Marais ----
+  const DEFAULT_PRICES = [8.9, 8.9, 4.5, 4.5, 4.2, 6.8, 11.5, 4.9, 4.9, 3.6, 5.2, 4.4, 6.5, 9.9, 9.9, 3.2, 6.9, 2.9, 5.5, 5.9]
+  await ok(sup.from('product_prices').insert(DEFAULT_PRICES.map((p, i) => ({ product_id: pid(i), default_price_ht: p }))), 'product_prices')
+  await ok(sup.from('retailer_product_prices').insert([
+    { retailer_id: rets[1].id, product_id: pid(5), price_ht: 6.2 },
+    { retailer_id: rets[1].id, product_id: pid(9), price_ht: 3.2 },
+    { retailer_id: rets[1].id, product_id: pid(13), price_ht: 8.9 },
+  ]), 'retailer_product_prices')
 
   // --- Ventes hebdomadaires (par le détaillant, via RPC) -------------------
   const sell = async (r: number, start: number, end: number, note: string, lines: [number, number][]) => {
@@ -106,16 +102,30 @@ async function main() {
       p_items: lines.map(([i, q]) => ({ product_id: pid(i), qty_sold: q }))
     }), 'create_sales_report')
   }
+
+  // --- Cycle de consignation (ordre réel : livraison, ventes, réassort qui règle les ventes) ---
+  // Le Cèdre : livraison, 2 semaines de ventes, réassort (règle ces ventes), puis ventes encore dues
+  await deliver(0, day(-70), 'Première livraison de la saison', items([0,1,2,3,4,5,6,7,8,9,10,11], [24,18,30,30,20,36,24,20,20,40,30,24]), true)
   await sell(0, -63, -57, 'Bonne première semaine', [[0,4],[2,6],[5,9],[9,10],[11,5]])
   await sell(0, -56, -50, '', [[0,3],[1,4],[3,5],[5,8],[9,7]])
+  await deliver(0, day(-30), 'Réassort automne', items([5,6,12,13,14,15,16,17], [24,12,20,18,18,30,20,20]), true)
   await sell(0, -28, -22, 'Pic du week-end', [[5,10],[6,6],[12,5],[13,4],[15,8]])
   await sell(0, -14, -8, '', [[5,7],[6,4],[9,6],[14,3],[17,5]])
   await sell(0, -7, -1, 'Semaine calme', [[5,4],[9,3],[16,2]])
+  await deliver(0, day(-2), 'Livraison en préparation (brouillon)', items([18,19], [24,24]), false)
+  // Épicerie du Marais : ouverture, ventes, un réassort qui règle les deux premières semaines, puis ventes dues
+  await deliver(1, day(-60), 'Ouverture du dépôt', items([0,2,3,5,7,9,11,13,15,17,19], [12,24,24,24,20,30,24,12,24,20,20]), true)
   await sell(1, -49, -43, '', [[0,3],[3,6],[5,7],[9,8],[13,2]])
   await sell(1, -21, -15, 'Marché de Noël en approche', [[5,9],[9,9],[11,6],[17,5]])
+  await deliver(1, day(-12), 'Réassort de décembre', items([5,9,11], [16,17,6]), true)
   await sell(1, -7, -1, '', [[3,4],[7,5],[19,6]])
-  // Lumière : une vente seulement, le mois précédent (rapport du mois courant manquant)
+  await deliver(1, day(-1), 'Réassort à valider', items([5,9], [12,12]), false)
+  // Comptoir Bio Lumière : démarrage récent, une vente (rapport du mois courant manquant)
+  await deliver(2, day(-20), 'Démarrage du dépôt', items([1,4,6,8,10,12,14,16,18], [12,12,12,12,24,12,12,12,12]), true)
   await sell(2, -14, -8, 'Première vente', [[10,6],[12,3]])
+  // Une livraison saisie en double puis annulée (son règlement est annulé avec elle)
+  const cancelled = await deliver(0, day(-45), 'Erreur de commande, annulée', items([18], [6]), true)
+  await ok(sup.rpc('cancel_consignment', { p_consignment_id: cancelled, p_reason: 'Livraison saisie en double' }), 'cancel_consignment')
 
   // --- Ajustements : casse, perte, correction d'inventaire -----------------
   const adj = async (r: number, p: number, delta: number, reason: string, as: 'supplier' | 'retailer') => {

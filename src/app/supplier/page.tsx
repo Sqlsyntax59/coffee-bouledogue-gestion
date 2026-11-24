@@ -7,6 +7,7 @@ import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
 import { AreaChart, ColumnChart, KpiSplit, LoadingState, Ring, SkeletonBlock, fmt, type SeriesPoint } from '@/components/ui/charts'
+import { fetchFinancials, formatEUR, formatEURCompact, type DepotFinancials } from '@/lib/money'
 
 type RetailerRow = { id: string; name: string; totalStock: number; lastReport: string | null }
 
@@ -36,6 +37,9 @@ export default function SupplierPage() {
   const [query, setQuery] = useState('')
   const [pageSize, setPageSize] = useState(10)
   const [page, setPage] = useState(1)
+  const [money, setMoney] = useState<Map<string, DepotFinancials>>(new Map())
+  const [moneyError, setMoneyError] = useState(false)
+  const [chartMode, setChartMode] = useState<'units' | 'value'>('value')
 
   useEffect(() => {
     loadDashboard()
@@ -112,6 +116,15 @@ export default function SupplierPage() {
 
       const { count } = await supabase.from('consignments').select('id', { count: 'exact', head: true }).eq('status', 'DRAFT')
       setDrafts(count || 0)
+
+      // Money position per depot (BIZ-03); the dashboard stays usable if it fails
+      try {
+        setMoney(await fetchFinancials())
+        setMoneyError(false)
+      } catch (e) {
+        console.error(e)
+        setMoneyError(true)
+      }
     } catch (err) {
       console.error(err)
     } finally {
@@ -127,6 +140,26 @@ export default function SupplierPage() {
   const missingList = retailers.filter((r) => missingReports.has(r.id))
   const prevMonth = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1))
   const average = retailers.length ? Math.round(totalStock / retailers.length) : 0
+
+  // Money (HT)
+  const fin = [...money.values()]
+  const capital = fin.reduce((s, f) => s + f.stock_value_ht, 0)
+  const due = fin.reduce((s, f) => s + f.due_ht, 0)
+  const collected = fin.reduce((s, f) => s + f.collected_month_ht, 0)
+  const unpricedInStock = fin.reduce((s, f) => s + (f.unpriced_in_stock || 0), 0)
+  const estimatedLines = fin.reduce((s, f) => s + (f.due_estimated_lines || 0), 0)
+  const unpricedLines = fin.reduce((s, f) => s + (f.due_unpriced_lines || 0), 0)
+  const depotsDue = fin.filter((f) => f.due_ht > 0).length
+  const depotsCollected = fin.filter((f) => f.collected_month_ht > 0).length
+  const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / dayMs) : null)
+  const maxDaysWithoutRestock = fin.reduce((m, f) => Math.max(m, daysSince(f.last_restock_at) ?? 0), 0)
+  const byValue = useMemo(
+    () => [...retailers].sort((a, b) => (money.get(b.id)?.stock_value_ht ?? 0) - (money.get(a.id)?.stock_value_ht ?? 0)),
+    [retailers, money]
+  )
+  const showValue = chartMode === 'value' && !moneyError
+  const chartRows = showValue ? byValue : byStock
+  const richest = showValue ? byValue[0] : byStock[0]
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -201,14 +234,86 @@ export default function SupplierPage() {
         )}
       </div>
 
+      {/* Money position (HT): consignment model, paid at restock */}
+      {!loading && !moneyError && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+            <KpiSplit
+              icon="layers"
+              value={capital}
+              format={formatEURCompact}
+              label="Capital avancé (HT)"
+              tone="amber"
+              stats={[
+                { value: depotsDue, label: 'Dépôts avec un montant dû' },
+                { value: unpricedInStock, label: 'Produits en stock sans prix' },
+              ]}
+            />
+            <KpiSplit
+              icon="bolt"
+              value={due}
+              format={formatEURCompact}
+              label="À encaisser aux réassorts"
+              tone={due > 0 ? 'amber' : 'ok'}
+              delay={70}
+              stats={[
+                { value: estimatedLines, label: 'Lignes estimées au prix actuel' },
+                { value: unpricedLines, label: 'Lignes vendues sans prix' },
+              ]}
+            />
+            <KpiSplit
+              icon="check"
+              value={collected}
+              format={formatEURCompact}
+              label="Encaissé ce mois-ci"
+              tone="ok"
+              delay={140}
+              stats={[
+                { value: depotsCollected, label: 'Dépôts réglés ce mois' },
+                { value: maxDaysWithoutRestock, label: 'Jours max sans réassort' },
+              ]}
+            />
+          </div>
+          <p className="mb-5 text-xs text-ink-3">
+            Montants hors taxes. Le capital avancé correspond aux paiements à venir si tout le stock est vendu ; le montant à encaisser couvre les ventes
+            déclarées depuis le dernier réassort de chaque dépôt.
+          </p>
+        </>
+      )}
+      {!loading && moneyError && (
+        <div className="alert alert-warn mb-5" role="status">
+          <Icon name="alert" className="w-5 h-5 shrink-0" />
+          <p>Les montants n’ont pas pu être chargés. Les indicateurs de stock restent à jour.</p>
+        </div>
+      )}
+
       {/* Stock per depot — lit columns + explanation card */}
       <Panel
         className="mb-5 animate-rise delay-2"
-        title="Stock par dépôt"
+        title={showValue ? 'Capital avancé par dépôt' : 'Stock par dépôt'}
         actions={
-          <Link href="/supplier/stocks" className="btn btn-outline btn-sm">
-            Tout voir <Icon name="arrowRight" className="w-4 h-4" />
-          </Link>
+          <>
+            {!moneyError && (
+              <div role="group" aria-label="Unité du graphique" className="well flex p-1 gap-1">
+                {(['value', 'units'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={chartMode === m}
+                    onClick={() => setChartMode(m)}
+                    className={`px-3 h-8 rounded-[8px] text-[13px] font-semibold transition-colors ${
+                      chartMode === m ? 'bg-amber/15 text-amber-ink ring-1 ring-inset ring-amber/50' : 'text-ink-3 hover:text-ink-2'
+                    }`}
+                  >
+                    {m === 'value' ? '€ HT' : 'Unités'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Link href="/supplier/stocks" className="btn btn-outline btn-sm">
+              Tout voir <Icon name="arrowRight" className="w-4 h-4" />
+            </Link>
+          </>
         }
       >
         {loading ? (
@@ -216,30 +321,46 @@ export default function SupplierPage() {
         ) : (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px] lg:items-center">
             <ColumnChart
-              data={byStock.map((r) => ({ label: r.name, value: r.totalStock, detail: r.name }))}
+              key={chartMode}
+              data={chartRows.map((r) => ({
+                label: r.name,
+                value: showValue ? money.get(r.id)?.stock_value_ht ?? 0 : r.totalStock,
+                detail: r.name,
+              }))}
               height={270}
-              ariaLabel="Stock actuel par dépôt, en unités"
+              format={showValue ? formatEURCompact : undefined}
+              ariaLabel={showValue ? 'Capital avancé par dépôt, en euros HT' : 'Stock actuel par dépôt, en unités'}
             />
             <aside className="glass !rounded-card p-5" aria-label="Lecture du graphique">
               <span className="icon-tile">
                 <Icon name="layers" className="w-5 h-5" />
               </span>
               <p className="mt-4 text-sm leading-relaxed text-ink-2">
-                Stock calculé en temps réel depuis le ledger : livraisons postées, moins les ventes déclarées, plus ou moins les ajustements.
+                {showValue
+                  ? 'Valeur HT de la marchandise posée chez chaque dépôt, au prix du dépôt : ce qu’il vous paiera s’il vend tout son stock.'
+                  : 'Stock calculé en temps réel depuis le ledger : livraisons postées, moins les ventes déclarées, plus ou moins les ajustements.'}
               </p>
               <div className="hairline my-4" />
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between gap-3">
                   <dt className="text-ink-3">Moyenne par dépôt</dt>
-                  <dd className="type-numeral text-ink">{fmt(average)}</dd>
+                  <dd className="type-numeral text-ink">
+                    {showValue ? formatEURCompact(retailers.length ? capital / retailers.length : 0) : fmt(average)}
+                  </dd>
                 </div>
-                {byStock[0] && (
+                {richest && (
                   <div className="flex justify-between gap-3">
                     <dt className="text-ink-3">Le plus fourni</dt>
-                    <dd className="truncate text-ink font-medium">{byStock[0].name}</dd>
+                    <dd className="truncate text-ink font-medium">{richest.name}</dd>
                   </div>
                 )}
               </dl>
+              {showValue && unpricedInStock > 0 && (
+                <p className="mt-3 flex items-center gap-2 text-sm text-warn-ink">
+                  <Icon name="alert" className="w-4 h-4 shrink-0" />
+                  {unpricedInStock} produit{unpricedInStock > 1 ? 's' : ''} en stock sans prix (compté{unpricedInStock > 1 ? 's' : ''} 0 €)
+                </p>
+              )}
             </aside>
           </div>
         )}
@@ -336,20 +457,22 @@ export default function SupplierPage() {
           {!loading && retailers.length === 0 && <p className="text-sm text-ink-3">Aucun retailer</p>}
           {!loading && retailers.length > 0 && (
             <div className="table-shell">
-              <table className="table-pro min-w-[640px]">
+              <table className="table-pro min-w-[860px]">
                 <thead>
                   <tr>
                     <th><span className="th-icon"><Icon name="store" />Dépôt</span></th>
                     <th><span className="th-icon"><Icon name="calendar" />Dernière déclaration</span></th>
                     <th><span className="th-icon"><Icon name="layers" />Stock actuel</span></th>
                     <th><span className="th-icon"><Icon name="file" />Mois dernier</span></th>
+                    <th className="text-right"><span className="th-icon"><Icon name="bolt" />À encaisser</span></th>
+                    <th className="text-right"><span className="th-icon"><Icon name="layers" />Capital avancé</span></th>
                     <th className="w-[1%] whitespace-nowrap"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {visible.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="text-center text-ink-3 py-8">Aucun dépôt ne correspond à « {query} ».</td>
+                      <td colSpan={7} className="text-center text-ink-3 py-8">Aucun dépôt ne correspond à « {query} ».</td>
                     </tr>
                   )}
                   {visible.map((r) => (
@@ -367,6 +490,12 @@ export default function SupplierPage() {
                       </td>
                       <td>
                         {missingReports.has(r.id) ? <span className="chip chip-crit">Déclaration manquante</span> : <span className="chip chip-ok">Reçue</span>}
+                      </td>
+                      <td className="text-right tabular">
+                        {money.get(r.id) ? <span className={(money.get(r.id)!.due_ht > 0) ? 'qty-amber' : 'text-ink-3'}>{formatEUR(money.get(r.id)!.due_ht)}</span> : <span className="text-ink-3">—</span>}
+                      </td>
+                      <td className="text-right tabular text-ink">
+                        {money.get(r.id) ? formatEUR(money.get(r.id)!.stock_value_ht) : <span className="text-ink-3">—</span>}
                       </td>
                       <td>
                         <span className="flex items-center gap-1.5">

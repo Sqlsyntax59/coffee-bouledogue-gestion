@@ -8,15 +8,18 @@ import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
 import { Kpi, LoadingState, SkeletonBlock } from '@/components/ui/charts'
+import { formatEUR, parsePrice } from '@/lib/money'
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<any[]>([])
   const [sku, setSku] = useState('')
   const [name, setName] = useState('')
+  const [newPrice, setNewPrice] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
   const [fileName, setFileName] = useState('')
+  const [prices, setPrices] = useState<Map<string, number>>(new Map())
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -31,11 +34,38 @@ export default function ProductsPage() {
         .order('sku')
       if (error) throw error
       setProducts(data || [])
+      await loadPrices()
     } catch (err) {
       console.error(err)
     } finally {
       setLoadingData(false)
     }
+  }
+
+  // Default HT prices (supplier-only table, protected by RLS)
+  async function loadPrices() {
+    const { data, error } = await supabase.from('product_prices').select('product_id, default_price_ht')
+    if (error) {
+      console.error(error)
+      return
+    }
+    setPrices(new Map((data || []).map((r) => [r.product_id, Number(r.default_price_ht)])))
+  }
+
+  /** Save (or clear, when null) the default price of a product. Returns an error message or null. */
+  async function saveDefaultPrice(productId: string, value: number | null): Promise<string | null> {
+    const { error } =
+      value === null
+        ? await supabase.from('product_prices').delete().eq('product_id', productId)
+        : await supabase.from('product_prices').upsert({ product_id: productId, default_price_ht: value, updated_at: new Date().toISOString() })
+    if (error) return error.message
+    setPrices((prev) => {
+      const next = new Map(prev)
+      if (value === null) next.delete(productId)
+      else next.set(productId, value)
+      return next
+    })
+    return null
   }
 
   async function uploadThumbnail(productId: string, file: File): Promise<string | null> {
@@ -59,6 +89,12 @@ export default function ProductsPage() {
   async function handleCreate(e: FormEvent) {
     e.preventDefault()
     setMessage('')
+    // Optional default price: validated before anything is created
+    const priceValue = parsePrice(newPrice)
+    if (newPrice.trim() !== '' && priceValue === null) {
+      setMessage('Erreur: Prix HT invalide (exemple : 12,50)')
+      return
+    }
     setLoading(true)
     try {
       const { data, error } = await supabase
@@ -73,10 +109,25 @@ export default function ProductsPage() {
         await uploadThumbnail(data.id, file)
       }
 
+      if (priceValue !== null && data?.id) {
+        const priceError = await saveDefaultPrice(data.id, priceValue)
+        if (priceError) {
+          setMessage(`Erreur: Produit créé, mais le prix n'a pas été enregistré (${priceError})`)
+          setSku('')
+          setName('')
+          setNewPrice('')
+          if (fileRef.current) fileRef.current.value = ''
+          setFileName('')
+          loadProducts()
+          return
+        }
+      }
+
       setMessage('Produit créé avec succès')
       setTimeout(() => setMessage(''), 3000)
       setSku('')
       setName('')
+      setNewPrice('')
       if (fileRef.current) fileRef.current.value = ''
       setFileName('')
       loadProducts()
@@ -152,6 +203,7 @@ export default function ProductsPage() {
 
   const activeCount = products.filter((p) => p.is_active).length
   const withThumb = products.filter((p) => p.thumbnail_path).length
+  const withPrice = products.filter((p) => prices.has(p.id)).length
   const isError = message.startsWith('Erreur')
   const isPending = message === 'Upload en cours...'
 
@@ -162,25 +214,35 @@ export default function ProductsPage() {
         description="Le catalogue partagé avec tous les dépôts. Désactivez une référence pour la retirer des saisies sans toucher à l’historique."
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {loadingData ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <SkeletonBlock key={i} className={`h-[148px] rounded-panel ${i === 2 ? 'col-span-2 sm:col-span-1' : ''}`} />
+          Array.from({ length: 4 }).map((_, i) => (
+            <SkeletonBlock key={i} className="h-[104px] sm:h-[148px] rounded-card sm:rounded-panel" />
           ))
         ) : (
           <>
             <Kpi label="Références" value={products.length} icon="box" sub="Au catalogue" />
             <Kpi label="Actives" value={activeCount} icon="check" tone="ok" sub={`${products.length - activeCount} désactivée${products.length - activeCount > 1 ? 's' : ''}`} delay={60} />
-            <div className="col-span-2 sm:col-span-1">
-              <Kpi label="Avec miniature" value={withThumb} icon="image" sub={`${products.length - withThumb} sans image`} delay={120} />
-            </div>
+            <Kpi label="Avec miniature" value={withThumb} icon="image" sub={`${products.length - withThumb} sans image`} delay={120} />
+            <Kpi
+              label="Avec prix"
+              value={withPrice}
+              icon="file"
+              tone={products.length > 0 && withPrice < products.length ? 'crit' : 'default'}
+              sub={
+                products.length - withPrice > 0
+                  ? `${products.length - withPrice} sans prix par défaut`
+                  : 'Toutes les références ont un prix HT'
+              }
+              delay={180}
+            />
           </>
         )}
       </div>
 
       <Panel className="mb-6 animate-rise delay-1" title="Créer un produit">
         <form onSubmit={handleCreate} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:items-end">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_9.5rem_auto_auto] lg:items-end">
             <div>
               <label htmlFor="product-sku" className="field-label">SKU</label>
               <input
@@ -204,6 +266,23 @@ export default function ProductsPage() {
                 required
                 className="field"
               />
+            </div>
+            <div>
+              <label htmlFor="product-price" className="field-label">Prix HT par défaut</label>
+              <div className="relative">
+                <input
+                  id="product-price"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Optionnel"
+                  value={newPrice}
+                  onChange={(e) => setNewPrice(e.target.value)}
+                  aria-describedby="product-price-hint"
+                  className="field tabular pr-8"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-3" aria-hidden="true">€</span>
+              </div>
+              <span id="product-price-hint" className="sr-only">Prix de cession hors taxes, appliqué à tous les dépôts sauf exception</span>
             </div>
             <label className="btn btn-secondary cursor-pointer min-h-[2.75rem] min-w-0 focus-within:ring-2 focus-within:ring-amber">
               <Icon name="image" className="w-4 h-4 shrink-0" />
@@ -254,11 +333,21 @@ export default function ProductsPage() {
           </div>
         )}
         {!loadingData && products.length > 0 && (
+          <>
+          <div
+            aria-hidden="true"
+            className="hidden sm:grid sm:grid-cols-[2.75rem_minmax(0,1fr)_10.5rem_auto] gap-x-3 pb-2 mb-1 border-b border-metal/25 text-xs font-medium text-ink-3"
+          >
+            <span />
+            <span>Produit</span>
+            <span>Prix HT par défaut</span>
+            <span className="min-w-[13rem]" />
+          </div>
           <ul className="flex flex-col divide-y divide-metal/15">
             {products.map((p) => (
               <li
                 key={p.id}
-                className="grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
+                className="grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)_10.5rem_auto] items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
               >
                 <button
                   type="button"
@@ -289,7 +378,15 @@ export default function ProductsPage() {
                   </div>
                   <div className="text-xs text-ink-3 tabular">{p.sku}</div>
                 </div>
-                <div className="col-span-2 sm:col-span-1 flex justify-end gap-1.5">
+                <div className="col-span-2 sm:col-span-1">
+                  <PriceField
+                    productId={p.id}
+                    sku={p.sku}
+                    value={prices.get(p.id) ?? null}
+                    onSave={(v) => saveDefaultPrice(p.id, v)}
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1 flex justify-end gap-1.5 sm:min-w-[13rem]">
                   <button
                     type="button"
                     onClick={() => toggleActive(p.id, p.is_active)}
@@ -309,8 +406,105 @@ export default function ProductsPage() {
               </li>
             ))}
           </ul>
+          </>
         )}
       </Panel>
     </>
+  )
+}
+
+/**
+ * Inline editor of a product's default HT price: saved on blur or Enter,
+ * emptied = no default price, invalid input = inline error and nothing saved.
+ */
+function PriceField({
+  productId,
+  sku,
+  value,
+  onSave,
+}: {
+  productId: string
+  sku: string
+  value: number | null
+  onSave: (value: number | null) => Promise<string | null>
+}) {
+  const toText = (v: number | null) => (v === null ? '' : v.toFixed(2).replace('.', ','))
+  const [text, setText] = useState(toText(value))
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [error, setError] = useState('')
+  const inputId = `price-${productId}`
+
+  // Follow external updates (e.g. reload) when the field is not being edited
+  useEffect(() => {
+    if (status !== 'saving') setText(toText(value))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+
+  async function commit() {
+    const trimmed = text.trim()
+    const parsed = parsePrice(trimmed)
+    if (trimmed !== '' && parsed === null) {
+      setStatus('error')
+      setError('Prix invalide (exemple : 12,50)')
+      return
+    }
+    if (parsed === value) {
+      setStatus('idle')
+      setError('')
+      setText(toText(value))
+      return
+    }
+    setStatus('saving')
+    setError('')
+    const err = await onSave(parsed)
+    if (err) {
+      setStatus('error')
+      setError(`Échec de l'enregistrement : ${err}`)
+      return
+    }
+    setText(toText(parsed))
+    setStatus('saved')
+    setTimeout(() => setStatus((s) => (s === 'saved' ? 'idle' : s)), 2000)
+  }
+
+  return (
+    <div>
+      <label htmlFor={inputId} className="sm:sr-only text-xs font-medium text-ink-3 mb-1 block">
+        Prix HT par défaut
+      </label>
+      <div className="relative">
+        <input
+          id={inputId}
+          type="text"
+          inputMode="decimal"
+          value={text}
+          placeholder="Sans prix"
+          onChange={(e) => {
+            setText(e.target.value)
+            if (status === 'error') setStatus('idle')
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              ;(e.target as HTMLInputElement).blur()
+            }
+          }}
+          aria-invalid={status === 'error'}
+          aria-describedby={`${inputId}-status`}
+          aria-label={`Prix HT par défaut de ${sku}`}
+          className={`field tabular !min-h-11 pr-14 ${status === 'error' ? '!border-crit' : ''} ${value === null && status !== 'error' ? 'placeholder:text-crit-ink/80' : ''}`}
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-sm" aria-hidden="true">
+          {status === 'saving' && <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber border-r-transparent" />}
+          {status === 'saved' && <Icon name="check" className="w-4 h-4 text-amber-ink" />}
+          <span className="text-ink-3">€</span>
+        </span>
+      </div>
+      <p id={`${inputId}-status`} role="status" className="min-h-0 text-xs">
+        {status === 'saved' && <span className="text-amber-ink">Enregistré{value !== null ? ` : ${formatEUR(value)} HT` : ' : sans prix'}</span>}
+        {status === 'error' && <span className="text-crit-ink">{error}</span>}
+      </p>
+    </div>
   )
 }

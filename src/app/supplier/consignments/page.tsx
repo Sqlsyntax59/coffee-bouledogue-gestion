@@ -3,6 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { thumbUrl } from '@/lib/thumbUrl'
+import { fetchFinancials, formatEUR, type DepotFinancials } from '@/lib/money'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
@@ -13,6 +14,22 @@ const STATUS_CHIP: Record<string, string> = {
   POSTED: 'chip-ok',
   CANCELLED: 'chip-muted',
 }
+
+/** One line of suggested_restock(): sold since the last restock (BIZ-03). */
+type Suggestion = {
+  product_id: string
+  qty_sold: number
+  unit_price_ht: number | null
+  amount_ht: number
+  estimated: boolean
+  unpriced: boolean
+}
+
+type RestockState = { loading: boolean; error: string; fin: DepotFinancials | null; rows: Suggestion[] }
+
+type Settlement = { amount_ht: number; voided_at: string | null; backfilled: boolean }
+
+const EMPTY_RESTOCK: RestockState = { loading: false, error: '', fin: null, rows: [] }
 
 export default function ConsignmentsPage() {
   const [retailers, setRetailers] = useState<any[]>([])
@@ -28,10 +45,54 @@ export default function ConsignmentsPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [cPage, setCPage] = useState(0)
   const PAGE_SIZE = 20
+  const [restock, setRestock] = useState<RestockState>(EMPTY_RESTOCK)
+  const [restockTick, setRestockTick] = useState(0)
+  const [extraNames, setExtraNames] = useState<Map<string, { sku: string; name: string }>>(new Map())
+  const [settlements, setSettlements] = useState<Map<string, Settlement>>(new Map())
 
   useEffect(() => {
     load()
   }, [])
+
+  // Restock panel: what the selected depot sold since its last restock, and what it owes.
+  useEffect(() => {
+    if (!retailerId) {
+      setRestock(EMPTY_RESTOCK)
+      return
+    }
+    let cancelled = false
+    setRestock((r) => ({ ...r, loading: true, error: '' }))
+    ;(async () => {
+      try {
+        const [{ data, error }, fin] = await Promise.all([
+          supabase.rpc('suggested_restock', { p_retailer_id: retailerId }),
+          fetchFinancials(),
+        ])
+        if (error) throw error
+        const rows: Suggestion[] = ((data as any[]) || []).map((r) => ({
+          product_id: r.product_id,
+          qty_sold: Number(r.qty_sold || 0),
+          unit_price_ht: r.unit_price_ht == null ? null : Number(r.unit_price_ht),
+          amount_ht: Number(r.amount_ht || 0),
+          estimated: !!r.estimated,
+          unpriced: !!r.unpriced,
+        }))
+        // Names of sold products that are no longer active (not in the product list)
+        const missing = rows.map((r) => r.product_id).filter((id) => !products.some((p) => p.id === id))
+        if (missing.length > 0) {
+          const { data: extra } = await supabase.from('products').select('id, sku, name').in('id', missing)
+          if (!cancelled) setExtraNames(new Map((extra || []).map((p) => [p.id, { sku: p.sku, name: p.name }])))
+        }
+        if (!cancelled) setRestock({ loading: false, error: '', fin: fin.get(retailerId) ?? null, rows })
+      } catch (err: any) {
+        console.error(err)
+        if (!cancelled) setRestock({ ...EMPTY_RESTOCK, error: err.message || 'Chargement impossible' })
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [retailerId, restockTick, products])
 
   async function load() {
     try {
@@ -72,6 +133,37 @@ export default function ConsignmentsPage() {
       .range(from, to)
 
     setConsignments(data || [])
+
+    // Amount settled at each listed restock (supplier-only table)
+    const ids = (data || []).filter((c) => c.status !== 'DRAFT').map((c) => c.id)
+    if (ids.length > 0) {
+      const { data: s } = await supabase
+        .from('consignment_settlements')
+        .select('consignment_id, amount_ht, voided_at, backfilled')
+        .in('consignment_id', ids)
+      setSettlements(
+        new Map(
+          (s || []).map((row) => [
+            row.consignment_id,
+            { amount_ht: Number(row.amount_ht || 0), voided_at: row.voided_at, backfilled: !!row.backfilled },
+          ])
+        )
+      )
+    } else {
+      setSettlements(new Map())
+    }
+  }
+
+  function prefillFromSales() {
+    const usable = restock.rows.filter((r) => r.qty_sold > 0 && products.some((p) => p.id === r.product_id))
+    if (usable.length === 0) return
+    if (items.length > 0 && !window.confirm('Remplacer les lignes déjà saisies par les ventes depuis le dernier réassort ?')) return
+    setItems(usable.map((r) => ({ product_id: r.product_id, qty: r.qty_sold })))
+  }
+
+  function productLabel(productId: string) {
+    const p = products.find((x) => x.id === productId) ?? extraNames.get(productId)
+    return p ? `${p.sku} - ${p.name}` : 'Produit inconnu'
   }
 
   function addItem() {
@@ -139,6 +231,7 @@ export default function ConsignmentsPage() {
       setMessage('✓ Consignation postée - le stock est maintenant visible chez le retailer')
       setTimeout(() => setMessage(''), 3000)
       await loadConsignments()
+      setRestockTick((t) => t + 1) // the restock settled the depot's due amount
     } catch (err: any) {
       console.error(err)
       setMessage(`Erreur: ${err.message || 'Échec du post'}`)
@@ -162,6 +255,7 @@ export default function ConsignmentsPage() {
       setMessage('✓ Consignation annulée')
       setTimeout(() => setMessage(''), 3000)
       await loadConsignments()
+      setRestockTick((t) => t + 1) // a cancelled restock makes its sales due again
     } catch (err: any) {
       console.error(err)
       setMessage(`Erreur: ${err.message || 'Échec de l\'annulation'}`)
@@ -270,6 +364,8 @@ export default function ConsignmentsPage() {
                 />
               </div>
             </div>
+
+            {retailerId && <RestockPanel state={restock} productLabel={productLabel} activeIds={products.map((p) => p.id)} onPrefill={prefillFromSales} />}
 
             <div className="hairline" />
 
@@ -441,6 +537,17 @@ export default function ConsignmentsPage() {
                           Annulé: {new Date(c.cancelled_at).toLocaleString('fr-FR')}
                         </p>
                       )}
+                      {(() => {
+                        const s = settlements.get(c.id)
+                        if (!s) return null
+                        if (s.voided_at) return <p className="text-xs text-ink-3 mt-1">Règlement annulé</p>
+                        if (s.backfilled) return null
+                        return (
+                          <p className="text-xs text-ink-3 mt-1">
+                            Réglé au réassort : <span className="qty-amber">{formatEUR(s.amount_ht)}</span> HT
+                          </p>
+                        )
+                      })()}
                     </div>
                   </div>
 
@@ -529,5 +636,108 @@ export default function ConsignmentsPage() {
         </Panel>
       </div>
     </>
+  )
+}
+
+/**
+ * Restock panel (BIZ-03): amount to collect at this restock = sales declared since
+ * the depot's last restock. Posting the delivery settles it. No select inside
+ * (E2E: the first select of the page is the retailer, `.flex.gap-2 select` = item rows).
+ */
+function RestockPanel({
+  state,
+  productLabel,
+  activeIds,
+  onPrefill,
+}: {
+  state: RestockState
+  productLabel: (id: string) => string
+  activeIds: string[]
+  onPrefill: () => void
+}) {
+  const { loading, error, fin, rows } = state
+  const sorted = [...rows].sort((a, b) => productLabel(a.product_id).localeCompare(productLabel(b.product_id), 'fr'))
+  const usable = rows.filter((r) => r.qty_sold > 0 && activeIds.includes(r.product_id))
+  const inactive = rows.length - usable.length
+  const due = fin?.due_ht ?? rows.reduce((s, r) => s + r.amount_ht, 0)
+  const since = fin?.due_since
+    ? `Ventes déclarées depuis le ${new Date(fin.due_since).toLocaleDateString('fr-FR')}`
+    : 'Ventes déclarées depuis le début'
+
+  return (
+    <section aria-labelledby="restock-title" aria-live="polite" className="glass !rounded-card p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id="restock-title" className="text-[15px] font-semibold text-ink">Réassort</h3>
+          <p className="mt-0.5 text-xs text-ink-3">{since}</p>
+        </div>
+        <span className="icon-tile !w-9 !h-9" aria-hidden="true">
+          <Icon name="truck" className="w-4 h-4" />
+        </span>
+      </div>
+
+      {loading && <SkeletonBlock className="h-20 mt-4" />}
+
+      {!loading && error && (
+        <p className="mt-3 text-sm text-crit-ink" role="alert">
+          Impossible de calculer le réassort : {error}
+        </p>
+      )}
+
+      {!loading && !error && rows.length === 0 && (
+        <p className="mt-3 well px-4 py-4 text-sm text-ink-3">
+          Aucune vente déclarée depuis le dernier réassort : rien à encaisser.
+        </p>
+      )}
+
+      {!loading && !error && rows.length > 0 && (
+        <>
+          <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="text-sm text-ink-2">À encaisser à ce réassort :</span>
+            <span className="qty-amber type-numeral text-[26px] leading-none">{formatEUR(due)}</span>
+            <span className="text-sm text-ink-3">HT</span>
+          </p>
+
+          {(fin?.due_estimated_lines ?? 0) > 0 && (
+            <p className="mt-2 text-xs text-warn-ink">
+              {fin!.due_estimated_lines} ligne{fin!.due_estimated_lines > 1 ? 's' : ''} valorisée{fin!.due_estimated_lines > 1 ? 's' : ''} au prix actuel (estimée{fin!.due_estimated_lines > 1 ? 's' : ''})
+            </p>
+          )}
+          {(fin?.due_unpriced_lines ?? 0) > 0 && (
+            <p className="mt-1 text-xs text-crit-ink">
+              {fin!.due_unpriced_lines} ligne{fin!.due_unpriced_lines > 1 ? 's' : ''} sans prix comptée{fin!.due_unpriced_lines > 1 ? 's' : ''} 0 €
+            </p>
+          )}
+
+          <ul className="mt-3 max-h-56 overflow-y-auto divide-y divide-metal/15 text-sm">
+            {sorted.map((r) => (
+              <li key={r.product_id} className="flex items-center gap-2.5 py-1.5">
+                <span className="min-w-0 flex-1 truncate text-ink-2">{productLabel(r.product_id)}</span>
+                {r.unpriced ? (
+                  <span className="chip chip-crit">sans prix</span>
+                ) : r.estimated ? (
+                  <span className="chip chip-amber">estimé</span>
+                ) : null}
+                <span className="type-numeral shrink-0 text-ink">× {r.qty_sold}</span>
+                <span className="shrink-0 w-24 text-right tabular text-ink-2">{formatEUR(r.amount_ht)}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onPrefill} disabled={usable.length === 0} className="btn btn-outline btn-sm">
+              <Icon name="plus" className="w-4 h-4" />
+              Pré-remplir avec les ventes
+            </button>
+            {inactive > 0 && (
+              <span className="text-xs text-ink-3">
+                {inactive} produit{inactive > 1 ? 's' : ''} inactif{inactive > 1 ? 's' : ''} non repris
+              </span>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-ink-3">Poster cette livraison règle ce montant : le compteur du dépôt repart à zéro.</p>
+        </>
+      )}
+    </section>
   )
 }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import { fetchEffectivePrices, formatEUR } from '@/lib/money'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon, { type IconName } from '@/components/ui/Icon'
@@ -9,6 +10,83 @@ import { SkeletonBlock } from '@/components/ui/charts'
 
 function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;')
+}
+
+/** HT value of a product's sales over the period (BIZ-03). */
+type Valued = { qty: number; amount: number; unit: number | null; estimated: boolean; unpriced: boolean }
+type Valuation = { byProduct: Map<string, Valued>; total: number; estimated: boolean; unpriced: boolean }
+
+/** Run an `.in()` query in chunks (keeps request URLs short). */
+async function inChunks<T>(ids: string[], run: (chunk: string[]) => PromiseLike<{ data: T[] | null; error: any }>): Promise<T[]> {
+  const out: T[] = []
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await run(ids.slice(i, i + 100))
+    if (error) throw error
+    out.push(...(data || []))
+  }
+  return out
+}
+
+/**
+ * Value the SALE movements of the period (same UTC month bounds as ledger_statement_lines):
+ * price frozen on the sold line when it exists, else the depot's current price (estimated),
+ * else 0 € (unpriced).
+ */
+async function valueSales(retailerId: string, period: string): Promise<Valuation> {
+  const [y, m] = period.split('-').map(Number)
+  const start = new Date(Date.UTC(y, m - 1, 1)).toISOString()
+  const end = new Date(Date.UTC(y, m, 1) - 1000).toISOString()
+
+  const { data: moves, error } = await supabase
+    .from('stock_movements')
+    .select('product_id, qty_delta, source_id')
+    .eq('retailer_id', retailerId)
+    .eq('movement_type', 'SALE')
+    .gte('created_at', start)
+    .lte('created_at', end)
+  if (error) throw error
+
+  const reportIds = [...new Set((moves || []).map((mv) => mv.source_id as string))]
+  const items = await inChunks<{ id: string; report_id: string; product_id: string }>(reportIds, (chunk) =>
+    supabase.from('sales_report_items').select('id, report_id, product_id').in('report_id', chunk)
+  )
+  const prices = await inChunks<{ sales_report_item_id: string; unit_price_ht: number }>(items.map((i) => i.id), (chunk) =>
+    supabase.from('sales_item_prices').select('sales_report_item_id, unit_price_ht').in('sales_report_item_id', chunk)
+  )
+  const priceByItem = new Map(prices.map((p) => [p.sales_report_item_id, Number(p.unit_price_ht)]))
+  const frozen = new Map<string, number>()
+  items.forEach((i) => {
+    const p = priceByItem.get(i.id)
+    if (p !== undefined) frozen.set(`${i.report_id}|${i.product_id}`, p)
+  })
+  const current = await fetchEffectivePrices(retailerId)
+
+  const byProduct = new Map<string, Valued>()
+  for (const mv of moves || []) {
+    const qty = Math.abs(mv.qty_delta || 0)
+    const f = frozen.get(`${mv.source_id}|${mv.product_id}`)
+    const c = current.get(mv.product_id)
+    const price = f ?? c ?? 0
+    const v = byProduct.get(mv.product_id) ?? { qty: 0, amount: 0, unit: null, estimated: false, unpriced: false }
+    v.qty += qty
+    v.amount += qty * price
+    if (f === undefined && c !== undefined) v.estimated = true
+    if (f === undefined && c === undefined) v.unpriced = true
+    byProduct.set(mv.product_id, v)
+  }
+  let total = 0
+  byProduct.forEach((v) => {
+    v.amount = Math.round(v.amount * 100) / 100
+    v.unit = v.qty > 0 && !(v.unpriced && v.amount === 0) ? Math.round((v.amount / v.qty) * 100) / 100 : null
+    total += v.amount
+  })
+  const all = [...byProduct.values()]
+  return {
+    byProduct,
+    total: Math.round(total * 100) / 100,
+    estimated: all.some((v) => v.estimated),
+    unpriced: all.some((v) => v.unpriced),
+  }
 }
 
 /** Two-option segmented control with a sliding amber plate. */
@@ -71,6 +149,7 @@ export default function ExportPage() {
   const [loadingData, setLoadingData] = useState(true)
   const [mode, setMode] = useState<'detail' | 'summary'>('detail')
   const [format, setFormat] = useState<'csv' | 'pdf'>('pdf')
+  const [lastValuation, setLastValuation] = useState<{ retailerId: string; period: string; total: number; estimated: boolean; unpriced: boolean } | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -119,7 +198,8 @@ export default function ExportPage() {
         p_period: period,
       })
       if (error) throw error
-      return { data, retailerName, type: 'summary' as const }
+      const valuation = await valueSales(retailerId, period)
+      return { data, retailerName, type: 'summary' as const, valuation }
     }
   }
 
@@ -159,12 +239,21 @@ export default function ExportPage() {
       }).join('')
       summaryHtml = `<div class="summary"><span>Total mouvements : <b>${data.length}</b></span><span class="pos">Livraisons : <b>+${totalDelivered}</b></span><span class="neg">Ventes : <b>-${totalSold}</b></span><span>Ajustements : <b>${totalAdj >= 0 ? '+' : ''}${totalAdj}</b></span></div>`
     } else {
-      tableHead = '<tr><th>SKU</th><th>Produit</th><th class="r">Livraisons</th><th class="r">Ventes</th><th class="r">Ajustements</th><th class="r">Delta net</th><th class="r">Stock fin</th></tr>'
+      const valuation: Valuation = result.valuation
+      tableHead = '<tr><th>SKU</th><th>Produit</th><th class="r">Livraisons</th><th class="r">Ventes</th><th class="r">Ajustements</th><th class="r">Delta net</th><th class="r">Stock fin</th><th class="r">Prix HT</th><th class="r">Montant ventes HT</th></tr>'
       tableBody = data.map((row: any) => {
         const delta = row.net_delta_in_period
         const deltaClass = delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''
-        return `<tr><td class="mono">${escapeHtml(row.sku)}</td><td>${escapeHtml(row.name)}</td><td class="r pos">${row.delivered_in_period}</td><td class="r neg">${row.sold_in_period}</td><td class="r">${row.adjustments_in_period}</td><td class="r ${deltaClass}">${delta >= 0 ? '+' : ''}${delta}</td><td class="r"><b>${row.stock_end_period}</b></td></tr>`
+        const v = valuation.byProduct.get(row.product_id)
+        const unit = v?.unit != null ? `${formatEUR(v.unit)}${v.estimated ? ' *' : ''}` : v?.unpriced ? 'sans prix' : '—'
+        const amount = v ? formatEUR(v.amount) : formatEUR(0)
+        return `<tr><td class="mono">${escapeHtml(row.sku)}</td><td>${escapeHtml(row.name)}</td><td class="r pos">${row.delivered_in_period}</td><td class="r neg">${row.sold_in_period}</td><td class="r">${row.adjustments_in_period}</td><td class="r ${deltaClass}">${delta >= 0 ? '+' : ''}${delta}</td><td class="r"><b>${row.stock_end_period}</b></td><td class="r">${escapeHtml(unit)}</td><td class="r"><b>${escapeHtml(amount)}</b></td></tr>`
       }).join('')
+      const notes = [
+        valuation.estimated ? '* prix actuel du dépôt (vente déclarée avant la mise en place des tarifs)' : '',
+        valuation.unpriced ? 'Produits sans prix comptés 0 €' : '',
+      ].filter(Boolean)
+      summaryHtml = `<div class="summary"><span>Total des ventes HT : <b>${escapeHtml(formatEUR(valuation.total))}</b></span>${notes.map((n) => `<span class="note">${escapeHtml(n)}</span>`).join('')}</div>`
     }
 
     return `<!DOCTYPE html>
@@ -176,18 +265,18 @@ export default function ExportPage() {
   @page { size: landscape; margin: 15mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 11px; color: #1a1a2e; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 3px solid #7c3aed; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 3px solid #FF8A00; }
   .header-left { display: flex; align-items: center; gap: 14px; }
-  .header-logo { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #7c3aed; }
-  .header h1 { font-size: 18px; color: #7c3aed; margin-bottom: 2px; }
-  .header .brand-sub { font-size: 9px; color: #f59e0b; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; margin-bottom: 2px; }
+  .header-logo { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #FF8A00; }
+  .header h1 { font-size: 18px; color: #0D141C; margin-bottom: 2px; }
+  .header .brand-sub { font-size: 9px; color: #B35A00; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; margin-bottom: 2px; }
   .header h2 { font-size: 14px; font-weight: 400; color: #444; }
   .header .meta { text-align: right; font-size: 10px; color: #888; }
   .header .meta b { color: #333; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-  th { background: #7c3aed; color: white; padding: 8px 10px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+  th { background: #18212B; color: white; padding: 8px 10px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
   td { padding: 6px 10px; border-bottom: 1px solid #e5e7eb; }
-  tr:nth-child(even) { background: #f9f8ff; }
+  tr:nth-child(even) { background: #f6f7f8; }
   .r { text-align: right; }
   .mono { font-family: 'Courier New', monospace; font-size: 10px; }
   .pos { color: #16a34a; }
@@ -197,8 +286,8 @@ export default function ExportPage() {
   .badge.consignment_posted { background: #dcfce7; color: #166534; }
   .badge.sale { background: #fee2e2; color: #991b1b; }
   .badge.adjustment { background: #fef3c7; color: #92400e; }
-  .badge.consignment_cancelled { background: #f3e8ff; color: #6b21a8; }
-  .summary { display: flex; gap: 24px; padding: 10px 14px; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 6px; font-size: 11px; }
+  .badge.consignment_cancelled { background: #eceef1; color: #3b4652; }
+  .summary { display: flex; flex-wrap: wrap; gap: 24px; padding: 10px 14px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; font-size: 11px; }
   .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 9px; color: #aaa; text-align: center; }
   @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style>
@@ -208,7 +297,7 @@ export default function ExportPage() {
     <div class="header-left">
       <img src="/icon-192.png" alt="Logo" class="header-logo" />
       <div>
-        <h1><span style="color:#84cc16">COFFEE</span> BOULEDOGUE</h1>
+        <h1><span style="color:#FF8A00">COFFEE</span> BOULEDOGUE</h1>
         <div class="brand-sub">&#9679; CBD &#9679;</div>
         <h2>${escapeHtml(title)} — ${escapeHtml(retailerName)}</h2>
       </div>
@@ -246,13 +335,20 @@ export default function ExportPage() {
       csv = [headers.join(','), ...rows].join('\n')
       filename = `mouvements_${retailerName.replace(/\s+/g, '_')}_${period}.csv`
     } else {
-      const headers = ['sku', 'produit', 'livraisons', 'ventes', 'ajustements', 'delta_net', 'stock_fin']
-      const rows = data.map((row: any) =>
-        [row.sku, row.name, row.delivered_in_period, row.sold_in_period, row.adjustments_in_period, row.net_delta_in_period, row.stock_end_period]
-          .map((v) => `"${v ?? ''}"`)
+      const valuation: Valuation = result.valuation
+      const headers = ['sku', 'produit', 'livraisons', 'ventes', 'ajustements', 'delta_net', 'stock_fin', 'prix_unitaire_ht', 'montant_ventes_ht']
+      const rows = data.map((row: any) => {
+        const v = valuation.byProduct.get(row.product_id)
+        return [
+          row.sku, row.name, row.delivered_in_period, row.sold_in_period, row.adjustments_in_period, row.net_delta_in_period, row.stock_end_period,
+          v?.unit != null ? v.unit.toFixed(2) : '',
+          (v?.amount ?? 0).toFixed(2),
+        ]
+          .map((val) => `"${val ?? ''}"`)
           .join(',')
-      )
-      csv = [headers.join(','), ...rows].join('\n')
+      })
+      const totalRow = ['TOTAL', '', '', '', '', '', '', '', valuation.total.toFixed(2)].map((val) => `"${val}"`).join(',')
+      csv = [headers.join(','), ...rows, totalRow].join('\n')
       filename = `synthese_${retailerName.replace(/\s+/g, '_')}_${period}.csv`
     }
 
@@ -297,6 +393,10 @@ export default function ExportPage() {
         }
       } else {
         downloadCsv(result)
+      }
+
+      if (result.type === 'summary') {
+        setLastValuation({ retailerId, period, total: result.valuation.total, estimated: result.valuation.estimated, unpriced: result.valuation.unpriced })
       }
 
       setMessage('Export réussi')
@@ -354,7 +454,7 @@ export default function ExportPage() {
               <p className="text-xs text-ink-3 mt-2">
                 {mode === 'detail'
                   ? 'Chaque mouvement avec date, heure, type et quantité'
-                  : 'Totaux par produit : livraisons, ventes, ajustements, stock fin'}
+                  : 'Totaux par produit : livraisons, ventes, ajustements, stock fin, montant des ventes HT'}
               </p>
             </div>
 
@@ -425,6 +525,16 @@ export default function ExportPage() {
               <dt className="text-ink-3">Format</dt>
               <dd className="text-right font-medium text-ink">{format === 'pdf' ? 'PDF (impression)' : 'CSV (tableur)'}</dd>
             </div>
+            {mode === 'summary' && lastValuation && lastValuation.retailerId === retailerId && lastValuation.period === period && (
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-ink-3">Ventes HT du mois</dt>
+                <dd className="text-right">
+                  <span className="qty-amber type-numeral text-[17px]">{formatEUR(lastValuation.total)}</span>
+                  {lastValuation.estimated && <span className="block text-xs text-ink-3">dont lignes estimées au prix actuel</span>}
+                  {lastValuation.unpriced && <span className="block text-xs text-crit-ink">produits sans prix comptés 0 €</span>}
+                </dd>
+              </div>
+            )}
           </dl>
 
           <div className="hairline my-5" />

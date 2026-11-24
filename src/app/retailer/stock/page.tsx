@@ -9,6 +9,7 @@ import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon from '@/components/ui/Icon'
 import { Kpi, LoadingState, SkeletonBlock, fmt } from '@/components/ui/charts'
+import { formatEURCompact } from '@/lib/money'
 
 type StockRow = { product_id: string; qty_on_hand: number; sku: string; name: string; thumbnail_path: string | null }
 
@@ -17,6 +18,7 @@ const LOW_STOCK = 5
 export default function RetailerStockPage() {
   const [stocks, setStocks] = useState<StockRow[]>([])
   const [loadingData, setLoadingData] = useState(true)
+  const [stockValue, setStockValue] = useState<number | null>(null)
 
   useEffect(() => {
     async function init() {
@@ -24,6 +26,9 @@ export default function RetailerStockPage() {
         const profile = await fetchMyProfile()
         if (profile?.retailer_id) {
           await loadStock(profile.retailer_id)
+          // Rounded total value of the goods held (never prices nor per-product values)
+          const { data: value, error: valueError } = await supabase.rpc('my_stock_value')
+          if (!valueError && value !== null) setStockValue(Number(value))
         }
       } catch (err) {
         console.error(err)
@@ -77,6 +82,21 @@ export default function RetailerStockPage() {
           </Link>
         }
       />
+
+      {!loadingData && stockValue !== null && stockValue > 0 && (
+        <div className="glass animate-rise flex items-center gap-4 p-4 sm:p-5 mb-3 sm:mb-4" data-glow="">
+          <span className="icon-tile">
+            <Icon name="layers" className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm text-ink-2">Valeur de la marchandise en dépôt</div>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+              <span className="type-numeral text-[26px] sm:text-[30px] leading-tight text-amber-ink">≈ {formatEURCompact(stockValue)}</span>
+              <span className="text-sm text-ink-3">HT, valeur arrondie</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4 mb-6">
         {loadingData ? (
@@ -142,7 +162,7 @@ export default function RetailerStockPage() {
                   {stocks.map((s) => (
                     <tr key={s.product_id}>
                       <td><Thumb path={s.thumbnail_path} name={s.name} /></td>
-                      <td className="text-ink-3 tabular">{s.sku}</td>
+                      <td className="text-ink-3 tabular whitespace-nowrap">{s.sku}</td>
                       <td className="text-ink font-medium">{s.name}</td>
                       <td><Meter value={s.qty_on_hand} max={max} /></td>
                       <td className="text-right"><QtyBadge qty={s.qty_on_hand} /></td>

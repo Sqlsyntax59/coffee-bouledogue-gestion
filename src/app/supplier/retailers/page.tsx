@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import Modal from '@/components/Modal'
 import { supabase } from '@/lib/supabaseClient'
 import PageHeader from '@/components/ui/PageHeader'
@@ -313,7 +314,15 @@ export default function RetailersPage() {
                     <dt className="type-label text-xs text-ink-3 pt-0.5">Téléphone</dt>
                     <dd className="tabular text-ink-2">{r.phone || '—'}</dd>
                   </dl>
-                  <div className="mt-3 flex justify-end">
+                  <div className="mt-3 flex justify-end gap-2">
+                    <Link
+                      href={`/supplier/retailers/${r.id}/prices`}
+                      aria-label={`Tarifs de ${r.name}`}
+                      className="btn btn-ghost btn-sm min-h-[2.75rem]"
+                    >
+                      <Icon name="file" className="w-4 h-4" />
+                      Tarifs
+                    </Link>
                     <button type="button" onClick={() => openEditModal(r)} className="btn btn-secondary btn-sm">
                       <Icon name="edit" className="w-4 h-4" />
                       Éditer
@@ -342,7 +351,15 @@ export default function RetailersPage() {
                       <td>{r.address || '—'}</td>
                       <td className="tabular">{r.phone || '—'}</td>
                       <td className="text-center">{statusButton(r)}</td>
-                      <td className="text-right">
+                      <td className="text-right whitespace-nowrap">
+                        <Link
+                          href={`/supplier/retailers/${r.id}/prices`}
+                          aria-label={`Tarifs de ${r.name}`}
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <Icon name="file" className="w-4 h-4" />
+                          Tarifs
+                        </Link>
                         <button type="button" onClick={() => openEditModal(r)} className="btn btn-ghost btn-sm">
                           <Icon name="edit" className="w-4 h-4" />
                           Éditer

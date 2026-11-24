@@ -177,16 +177,21 @@ export function ColumnChart({
   unit = 'unités',
   ariaLabel,
   showValues = true,
+  format,
 }: {
   data: ColumnDatum[]
   height?: number
   unit?: string
   ariaLabel: string
   showValues?: boolean
+  /** Value formatter (e.g. euros). When set, `unit` is not appended. */
+  format?: (n: number) => string
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [hover, setHover] = useState<number | null>(null)
+  const show = (n: number) => (format ? format(n) : fmt(n))
+  const withUnit = (n: number) => (format ? format(n) : `${fmt(n)} ${unit}`)
 
   const padL = 44
   const padR = 8
@@ -237,7 +242,7 @@ export function ColumnChart({
             <g key={t}>
               <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="rgb(var(--c-metal))" strokeOpacity={t === 0 ? 0.5 : 0.18} strokeDasharray={t === 0 ? undefined : '3 5'} />
               <text x={padL - 10} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-3 tabular" fontSize="11">
-                {fmt(t)}
+                {show(t)}
               </text>
             </g>
           ))}
@@ -267,7 +272,7 @@ export function ColumnChart({
                     fontWeight={600}
                     style={{ animationDelay: `${300 + i * 60}ms` }}
                   >
-                    {fmt(d.value)}
+                    {show(d.value)}
                   </text>
                 )}
                 {(i % labelEvery === 0 || i === data.length - 1) && (
@@ -286,7 +291,7 @@ export function ColumnChart({
           y={data[hover].value > 0 ? y(data[hover].value) - 18 : padT + innerH - 10}
           containerWidth={w}
           title={data[hover].detail ?? data[hover].label}
-          value={`${fmt(data[hover].value)} ${unit}`}
+          value={withUnit(data[hover].value)}
         />
       )}
       <div className="sr-only"><table>
@@ -296,7 +301,7 @@ export function ColumnChart({
             <tr key={i}>
               <th scope="row">{d.detail ?? d.label}</th>
               <td>
-                {d.value} {unit}
+                {withUnit(d.value)}
               </td>
             </tr>
           ))}
@@ -318,6 +323,7 @@ export function KpiSplit({
   tone = 'default',
   stats,
   delay = 0,
+  format,
 }: {
   icon: IconName
   value: number
@@ -326,6 +332,8 @@ export function KpiSplit({
   tone?: 'default' | 'ok' | 'crit' | 'amber'
   stats: { value: number; label: string }[]
   delay?: number
+  /** Headline formatter (e.g. euros) */
+  format?: (n: number) => string
 }) {
   const shown = useCountUp(value)
   const color = tone === 'ok' ? 'text-ok-ink' : tone === 'crit' ? 'text-crit-ink' : tone === 'amber' ? 'text-amber-ink' : 'text-ink'
@@ -336,8 +344,8 @@ export function KpiSplit({
           <Icon name={icon} className="w-5 h-5" />
         </span>
         <div className="mt-4 text-center">
-          <div className={`type-numeral text-[34px] sm:text-[38px] leading-none ${color}`} style={{ textShadow: '0 0 22px color-mix(in srgb, currentColor 45%, transparent)' }}>
-            {fmt(shown)}
+          <div className={`type-numeral ${format ? 'text-[26px] sm:text-[30px]' : 'text-[34px] sm:text-[38px]'} leading-none whitespace-nowrap ${color}`} style={{ textShadow: '0 0 22px color-mix(in srgb, currentColor 45%, transparent)' }}>
+            {format ? format(shown) : fmt(shown)}
             {suffix}
           </div>
           <div className="mt-2 text-sm text-ink">{label}</div>
