@@ -84,12 +84,13 @@ async function run() {
   if (productsAErr) throw productsAErr
   assert((productsA?.length ?? 0) > 0, 'Retailer A voit des produits livrés')
 
-  const { data: declarationsA, error: declarationsAErr } = await retailerAClient
-    .from('stock_declarations')
-    .select('*')
-  if (declarationsAErr) throw declarationsAErr
-  const invalidA = declarationsA?.some(d => d.retailer_id !== retailersA?.[0].id)
-  assert(!invalidA, 'Retailer A ne voit que ses déclarations')
+  // stock_declarations was dropped by migration 0019: isolation is now checked on the ledger
+  const { data: movementsA, error: movementsAErr } = await retailerAClient
+    .from('stock_movements')
+    .select('retailer_id')
+  if (movementsAErr) throw movementsAErr
+  const invalidA = movementsA?.some(m => m.retailer_id !== retailersA?.[0].id)
+  assert(!invalidA, 'Retailer A ne voit que ses mouvements de stock')
 
   // --------------------------------------------------------------------------
   // Retailer B — isolation
@@ -107,14 +108,15 @@ async function run() {
 
   const retailerAId = retailersA![0].id
 
-  const { data: rpcA, error: rpcAErr } = await retailerAClient.rpc('statement_lines', {
+  // statement_lines (legacy) reads dropped tables; ledger_statement_lines replaces it
+  const { data: rpcA, error: rpcAErr } = await retailerAClient.rpc('ledger_statement_lines', {
     p_retailer_id: retailerAId,
     p_period: '2025-01'
   })
   if (rpcAErr) throw rpcAErr
   assert(Array.isArray(rpcA), 'RPC fonctionne pour Retailer A')
 
-  const { error: rpcLeakErr } = await retailerBClient.rpc('statement_lines', {
+  const { error: rpcLeakErr } = await retailerBClient.rpc('ledger_statement_lines', {
     p_retailer_id: retailerAId,
     p_period: '2025-01'
   })
@@ -214,7 +216,33 @@ async function run() {
   if (supplierMovementsErr) throw supplierMovementsErr
   assert((supplierMovements?.length ?? 0) >= 0, 'Supplier peut lire stock_movements')
 
-  console.log('\n🎉 TOUS LES TESTS RLS SONT OK (11/11)')
+  // --------------------------------------------------------------------------
+  // create_consignment: supplier only (migration 0021)
+  // --------------------------------------------------------------------------
+
+  const consignmentArgs = {
+    p_retailer_id: retailerAId,
+    p_delivered_at: new Date().toISOString(),
+    p_note: 'RLS test: must be denied',
+    p_items: [{ product_id: productsA![0].id, qty_delivered: 1 }],
+  }
+
+  const anonClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  const { error: anonConsErr } = await anonClient.rpc('create_consignment', consignmentArgs)
+  assert(!!anonConsErr, 'Anon ne peut pas appeler create_consignment')
+
+  const { error: retailerConsErr } = await retailerAClient.rpc('create_consignment', consignmentArgs)
+  assert(!!retailerConsErr, 'Retailer A ne peut pas appeler create_consignment')
+
+  const { data: supplierConsId, error: supplierConsErr } = await supplierClient.rpc('create_consignment', {
+    ...consignmentArgs,
+    p_note: 'RLS test: supplier OK',
+  })
+  assert(!supplierConsErr && !!supplierConsId, 'Supplier peut appeler create_consignment')
+  await supplierClient.from('consignment_items').delete().eq('consignment_id', supplierConsId)
+  await supplierClient.from('consignments').delete().eq('id', supplierConsId)
+
+  console.log('\n🎉 TOUS LES TESTS RLS SONT OK')
 }
 
 run().catch(err => {
