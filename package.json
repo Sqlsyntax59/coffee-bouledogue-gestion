@@ -14,7 +14,9 @@
     "test:e2e:ui": "npx playwright test --ui",
     "onboard": "ts-node scripts/onboard-retailer.ts",
     "typecheck": "tsc --noEmit",
-    "seed:e2e": "ts-node scripts/seed-e2e.ts"
+    "seed:e2e": "ts-node scripts/seed-e2e.ts",
+    "seed:local": "ts-node scripts/seed.ts && ts-node scripts/seed-beta.ts && ts-node scripts/seed-e2e.ts",
+    "verify:local": "node scripts/verify-local.mjs"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.39.0",

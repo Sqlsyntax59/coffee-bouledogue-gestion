@@ -213,6 +213,19 @@ async function run() {
   await ensureConsignmentItem(consignment.id, flower.id, 100)
   await ensureConsignmentItem(consignment.id, resin.id, 50)
 
+  // 6) Post the consignment as the supplier (idempotent RPC) so retailers have stock:
+  //    the RLS and concurrency suites require stock to exist.
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!anonKey) throw new Error('Missing NEXT_PUBLIC_SUPABASE_ANON_KEY')
+  const supplierClient = createClient(SUPABASE_URL!, anonKey)
+  const { error: loginError } = await supplierClient.auth.signInWithPassword({
+    email: USERS.supplier.email,
+    password: PASSWORD
+  })
+  if (loginError) throw loginError
+  const { error: postError } = await supplierClient.rpc('post_consignment', { p_consignment_id: consignment.id })
+  if (postError) throw postError
+
   console.log('🌱 SEED — DONE')
 }
 
