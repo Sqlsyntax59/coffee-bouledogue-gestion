@@ -13,7 +13,7 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 |----|---|-------|--------|
 | SEC-01 | P0 | RPC `create_consignment` sans garde ni REVOKE | **reproduit et corrigé sur base locale** (branche `fix/rpc-create-consignment-guard`) ; **migration non appliquée en staging/production** |
 | OPS-01 | P0 | Cron : en-tête d'auth incompatible avec Vercel Cron | corrigé (branche `fix/cron-vercel-auth`) ; **authentification Bearer validée en local** ; comportement réel sur Vercel à constater dans ses logs |
-| SEC-02 | P1 | Identifiants de test en clair dans le dépôt (e2e, scripts, docs) | ouvert |
+| SEC-02 | P1 | Identifiants de test en clair dans le dépôt (e2e, scripts, docs) | **partiel** : E2E sans identifiants réels (branche `test/autonomous-e2e-seed`, variables `E2E_*`). **Reste** : 9 scripts dans `scripts/` et 5 fichiers `docs/archive/`, l'historique git, et surtout **le changement des mots de passe des comptes concernés (à faire par toi)**. |
 | AUTH-01 | P1 | Boucle de redirection pour utilisateur sans profil | corrigé (branche `fix/proxy-no-redirect-loop`) ; **absence de boucle vérifiée en navigateur** (le défaut initial n'a pas été rejoué) |
 | BIZ-01 | P1 | `cancel_consignment` peut rendre le stock négatif | **reproduit et corrigé sur base locale** (migration `0022`, branche `fix/cancel-consignment-stock-guard`) ; **non appliquée en staging/production** |
 | BIZ-02 | P1 | Un détaillant peut s'ajouter du stock via `create_adjustment` | ouvert (décision métier) |
@@ -26,13 +26,13 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 | SEC-03 | P2 | Rate limiter en mémoire inefficace sur Vercel | ouvert |
 | SEC-04 | P2 | Ledger « immuable » mais INSERT/DELETE ouverts au supplier en direct | ouvert |
 | ARCH-01 | P2 | Code d'auth admin dupliqué dans 4 routes | **corrigé** (branche `refactor/require-admin`, helper `src/lib/adminApi.ts`) ; codes 401/403/429 vérifiés par requêtes HTTP sur base locale |
-| ARCH-02 | P2 | `delete-retailer` non atomique | ouvert |
-| OPS-02 | P2 | Cron : un rappel en échec n'est jamais relancé | ouvert |
+| ARCH-02 | P2 | `delete-retailer` non atomique | **corrigé sur base locale** (migration `0023`, branche `fix/delete-retailer-atomic`) : refus 400, succès 200, inconnu 404 vérifiés ; RPC refusée à anon et authenticated. **Migration non appliquée en staging/production.** |
+| OPS-02 | P2 | Cron : un rappel en échec n'est jamais relancé | **corrigé** (branche `fix/cron-retry-failed`) : en local, 1er passage → `failed:1`, 2ᵉ passage → `retried:1` (avant : `skipped`). Une livraison e-mail réussie n'a pas été testée (clé Resend valide absente). |
 | SEC-05 | P2 | 5 vulnérabilités npm modérées (chaîne Sentry/glob) | ouvert (accepté, voir SECURITY-REPORT) |
 | QUAL-01 | P2 | Pas de validation d'entrée structurée sur les routes API | **corrigé pour `/api/admin/*`** (même branche) : UUID, e-mail, types et longueurs ; l'erreur d'invitation ne divulgue plus le message du fournisseur. 12 requêtes de test OK en local. Autres routes (cron, callback) non concernées. |
 | UX-05 | P2 | Page ventes : le message de succès était écrasé juste après l'enregistrement | **reproduit par E2E et corrigé** (branche `fix/sales-report-success-message`) |
 | TEST-01 | P2 | Pas de lint, pas de test unitaire ; CI sans tests base de données | ouvert |
-| TEST-02 | P2 | Scripts/E2E périmés ou couplés aux données de production (`rls-tests` après 0019, « chez gerald », comptes attendus non créés par le seed) | partiellement corrigé (`test/rls-after-0019`) ; reste le couplage E2E |
+| TEST-02 | P2 | Scripts/E2E périmés ou couplés aux données de production (`rls-tests` après 0019, « chez gerald », comptes attendus non créés par le seed) | **corrigé** : `rls-tests` mis à jour (`test/rls-after-0019`) ; E2E autonomes avec `npm run seed:e2e` (branche `test/autonomous-e2e-seed`, refuse les bases non locales) ; 16/16 depuis une base vierge. Les scripts RLS/concurrence supposent encore leurs propres comptes (`seed.ts`) et une livraison postée. |
 | ENV-01 | P2 | Node 27 alpha installé : `next dev` répond 500 sur toutes les pages | contourné (Node 24) ; à désinstaller |
 | SEC-06 | P3 | `Origin` utilisé pour `redirectTo` d'invitation | ouvert |
 | SEC-07 | P3 | HTML d'e-mail cron : nom du détaillant non échappé | ouvert |
