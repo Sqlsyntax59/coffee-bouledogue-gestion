@@ -34,3 +34,17 @@ npm ci
 npm run verify:local            # validation complète, rapport dans test-results/verify-local-report.md
 ```
 Sans accès distant, il n'y a plus de tâche indépendante à réaliser : les suites suivantes dépendent de ces actions.
+
+## Avancement au 2026-11-25 (reprise)
+
+| Branche | Contenu | État |
+|---------|---------|------|
+| `release/1.4.0-beta.1` | correctifs audit + migrations 0021–0024 + seed de démo local | validée en local, PR #2 en brouillon vers `master` |
+| `design/carbon-amber` | refonte visuelle Carbon & Amber (alignée sur l'image de référence), `docs/beta-next/DESIGN-SYSTEM.md` | validée en local (Playwright 56/56) |
+| `feat/pricing` (issue de `design/carbon-amber`) | BIZ-03 : prix HT par dépôt, prix figé à la vente, règlement au réassort, KPI en euros, migration 0025, `docs/beta-next/PRICING-SPEC.md` | validée en local : `verify:local` 14/14, prix 50/50, Playwright 61/61 |
+
+Rien n'est appliqué sur Supabase distant ni déployé ; `master` intact.
+
+Prochaines étapes possibles : relire et fusionner `feat/pricing` → `design/carbon-amber` → `release/1.4.0-beta.1` ; appliquer 0021–0025 sur un staging ; décider BIZ-02.
+
+Pour reprendre en local : Docker Desktop lancé, `npx supabase start`, `npx supabase db reset`, `npm run seed:demo`, `npm run dev` (Node 24). Comptes démo : `fournisseur@demo.local`, `cedre@demo.local`, `marais@demo.local`, `lumiere@demo.local` / `demo-local-2026`.
