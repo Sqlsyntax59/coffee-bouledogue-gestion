@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminClient, isUuid, requireAdmin, serverError } from '@/lib/adminApi'
 
+// Messages for the business-rule refusals raised by delete_retailer_if_empty()
+const REFUSALS: Record<string, string> = {
+  HAS_CONSIGNMENTS: 'Impossible de supprimer : ce retailer a des livraisons associées',
+  HAS_STOCK_MOVEMENTS: 'Impossible de supprimer : ce retailer a des mouvements de stock',
+  HAS_SALES_REPORTS: 'Impossible de supprimer : ce retailer a des rapports de ventes',
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const guard = await requireAdmin(request)
@@ -14,51 +21,31 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'ID du retailer invalide' }, { status: 400 })
     }
 
-    // Refuse deletion when business data exists
-    const { data: consignments } = await adminClient
-      .from('consignments').select('id').eq('retailer_id', id).limit(1)
-    if (consignments && consignments.length > 0) {
-      return NextResponse.json(
-        { error: 'Impossible de supprimer : ce retailer a des livraisons associées' },
-        { status: 400 }
-      )
-    }
+    // One transaction: re-check business data, delete profile + retailer.
+    // Returns the linked Auth user id (if any).
+    const { data: linkedUserId, error } = await adminClient.rpc('delete_retailer_if_empty', {
+      p_retailer_id: id,
+    })
 
-    const { data: movements } = await adminClient
-      .from('stock_movements').select('id').eq('retailer_id', id).limit(1)
-    if (movements && movements.length > 0) {
-      return NextResponse.json(
-        { error: 'Impossible de supprimer : ce retailer a des mouvements de stock' },
-        { status: 400 }
-      )
-    }
-
-    const { data: reports } = await adminClient
-      .from('sales_reports').select('id').eq('retailer_id', id).limit(1)
-    if (reports && reports.length > 0) {
-      return NextResponse.json(
-        { error: 'Impossible de supprimer : ce retailer a des rapports de ventes' },
-        { status: 400 }
-      )
-    }
-
-    // Remove linked profile + auth user, then the retailer
-    const { data: linkedProfile } = await adminClient
-      .from('profiles')
-      .select('user_id')
-      .eq('retailer_id', id)
-      .eq('role', 'retailer')
-      .maybeSingle()
-
-    if (linkedProfile?.user_id) {
-      await adminClient.from('profiles').delete().eq('user_id', linkedProfile.user_id)
-      await adminClient.auth.admin.deleteUser(linkedProfile.user_id)
-    }
-
-    const { error: deleteError } = await adminClient.from('retailers').delete().eq('id', id)
-    if (deleteError) {
-      console.error('Retailer deletion error:', deleteError)
+    if (error) {
+      const marker = Object.keys(REFUSALS).find((m) => error.message?.includes(m))
+      if (marker) {
+        return NextResponse.json({ error: REFUSALS[marker] }, { status: 400 })
+      }
+      if (error.message?.includes('RETAILER_NOT_FOUND')) {
+        return NextResponse.json({ error: 'Retailer introuvable' }, { status: 404 })
+      }
+      console.error('Retailer deletion error:', error)
       return NextResponse.json({ error: 'Erreur lors de la suppression' }, { status: 500 })
+    }
+
+    // Auth user removed last: a failure here leaves a harmless orphan Auth user
+    // (no profile, no access), never a retailer without access.
+    if (linkedUserId) {
+      const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(linkedUserId)
+      if (authDeleteError) {
+        console.error('Auth user cleanup failed (orphan Auth user):', linkedUserId, authDeleteError.message)
+      }
     }
 
     return NextResponse.json({ success: true })
