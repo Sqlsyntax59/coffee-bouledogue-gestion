@@ -24,7 +24,8 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 | Changer les mots de passe des comptes de test ; passer les e2e/scripts en variables d'env | SEC-02 | — | **oui** (comptes) |
 | Garde de stock négatif dans `cancel_consignment` | BIZ-01 | — | non |
 | Trancher la règle des ajustements positifs | BIZ-02 | — | **oui** (décision métier) |
-| Lancer E2E + RLS + concurrence sur staging | TEST-01 | clés staging | oui |
+| Lancer E2E + RLS + concurrence sur staging | TEST-01 | clés staging ou Docker + Supabase CLI | oui |
+| Restreindre le cache du Service Worker aux ressources statiques | SEC-08 | — | non |
 
 ## Phase 2 — Durcissement (P2)
 

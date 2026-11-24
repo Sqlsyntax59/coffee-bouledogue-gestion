@@ -17,6 +17,12 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 | AUTH-01 | P1 | Boucle de redirection pour utilisateur sans profil | corrigé (branche `fix/proxy-no-redirect-loop`) |
 | BIZ-01 | P1 | `cancel_consignment` peut rendre le stock négatif | ouvert |
 | BIZ-02 | P1 | Un détaillant peut s'ajouter du stock via `create_adjustment` | ouvert (décision métier) |
+| SEC-08 | P1 | Service Worker : met en cache toutes les pages GET authentifiées, y compris après déconnexion | ouvert |
+| UX-01 | P2 | `maximumScale: 1` interdit le zoom (accessibilité) | ouvert |
+| UX-02 | P2 | `Modal` sans rôle `dialog`, sans piège de focus, bouton de fermeture sans nom accessible | ouvert |
+| UX-03 | P2 | `AuthGuard` côté client : écran « Vérification… » sans message d'erreur ; double contrôle avec le proxy | ouvert |
+| UX-04 | P2 | Tableaux sans `overflow-x-auto` (`retailer/adjustments`, `supplier/export`), débordement mobile possible | ouvert (à vérifier) |
+| CFG-02 | P3 | Configuration Vercel minimale (pas de durée max, pas de région, cron séquentiel) | ouvert |
 | SEC-03 | P2 | Rate limiter en mémoire inefficace sur Vercel | ouvert |
 | SEC-04 | P2 | Ledger « immuable » mais INSERT/DELETE ouverts au supplier en direct | ouvert |
 | ARCH-01 | P2 | Code d'auth admin dupliqué dans 4 routes | ouvert |
@@ -66,6 +72,13 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 - **Correction** : ne rediriger depuis `/login` que pour les rôles connus. Les protections d'accès aux routes `/supplier` et `/retailer` sont inchangées.
 - **Validation** : avec un compte sans profil, `/login` s'affiche ; comptes admin/détaillant : comportement inchangé (E2E `auth.spec.ts`).
 
+### SEC-08 — Le Service Worker met en cache les pages authentifiées
+- **Fichiers** : `public/sw.js`, `src/components/ServiceWorkerRegister.tsx`.
+- **Preuve** : le gestionnaire `fetch` met en cache toute réponse `GET` OK de même origine, sauf `/api/` et `/auth/` (`cache.put`), puis la ressert en cas d'échec réseau (`caches.match`). Les pages `/supplier/*` et `/retailer/*` (et leurs charges RSC) y sont stockées. Aucun nettoyage du cache à la déconnexion.
+- **Risque** : sur un poste ou un téléphone partagé, après déconnexion, les écrans de stock/ventes précédemment consultés restent lisibles hors ligne. Risque de pages périmées affichées comme à jour (stock).
+- **Correction proposée** : ne mettre en cache que les ressources statiques (`/_next/static`, icônes, manifeste) ; exclure les routes authentifiées ; vider le cache à `signOut`. Incrémenter `CACHE_NAME`.
+- **Validation** : connecté puis déconnecté, hors ligne, `/supplier/stocks` ne s'affiche pas depuis le cache (DevTools → Application → Cache Storage ne contient aucune page applicative).
+
 ### BIZ-01 — Annuler une livraison postée peut créer un stock négatif
 - **Fichier** : `supabase/migrations/0013_fix_atomicity.sql` (`cancel_consignment`).
 - **Preuve** : les mouvements d'annulation sont insérés sans vérifier le stock restant ; `create_sales_report` et `create_adjustment` protègent le stock négatif, pas `cancel_consignment`.
@@ -83,6 +96,9 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 
 ## P2
 
+- **UX-01 — Zoom bloqué** (`src/app/layout.tsx`) : `viewport.maximumScale = 1` empêche le zoom par pincement (WCAG 1.4.4). *Correction* : retirer `maximumScale`. *Validation* : zoom possible sur mobile.
+- **UX-02 — Modal** (`src/components/Modal.tsx`) : fermeture par Échap et clic extérieur OK, mais pas de `role="dialog"`/`aria-modal`/`aria-labelledby`, pas de piège ni de restitution du focus, bouton « fermer » (icône seule) sans `aria-label`. Le `overflow` du `body` est remis à `unset` (écrase une valeur préexistante). *Validation* : parcours clavier et lecteur d'écran.
+- **UX-03 — AuthGuard** (`src/components/AuthGuard.tsx`) : le contrôle de rôle est refait côté client en plus du proxy ; sur erreur il redirige silencieusement vers `/login`, sur rôle non autorisé vers `/`. L'état de chargement n'a pas de repli en cas d'échec réseau (spinner indéfini si la redirection ne part pas). Le proxy fait déjà l'autorisation : le garde client ne doit servir qu'à l'affichage. *Validation* : coupure réseau → message d'erreur affiché.
 - **SEC-03 — Rate limiter** (`src/lib/rateLimiter.ts`) : `Map` en mémoire + `setInterval` ; chaque instance serverless a son propre compteur, remis à zéro à chaque démarrage à froid. Limite effective ≈ nulle sous charge. S'applique avant l'authentification et se base sur `x-forwarded-for`. *Correction* : limiter côté Vercel (WAF/firewall) ou stockage partagé ; *validation* : 6e appel en 1 min refusé sur plusieurs instances.
 - **SEC-04 — Ledger** : `0014_ledger_immutability.sql` conserve `INSERT` et `DELETE` directs pour le supplier sur `stock_movements` (0015). Un admin peut contourner les contrôles de stock via l'API REST. *Correction* : retirer les politiques INSERT/DELETE directes, tout passer par les RPC ; ajouter un déclencheur interdisant `UPDATE`.
 - **ARCH-01 — Duplication** : le bloc « jeton → utilisateur → rôle admin » est copié dans 4 routes `src/app/api/admin/*`. *Correction* : helper `requireAdmin(request)` partagé ; *validation* : mêmes codes 401/403.
@@ -97,6 +113,7 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 - **SEC-06** : `redirectTo` construit depuis l'en-tête `Origin` (`create-retailer`). Atténué par la liste d'URL autorisées de Supabase ; préférer `NEXT_PUBLIC_APP_URL`.
 - **SEC-07** : `retailerName` injecté tel quel dans le HTML de l'e-mail (saisi par l'admin) ; échapper.
 - **PERF-01** : repli du cron en boucle séquentielle `auth.admin.getUserById` ; la RPC `get_missing_report_retailers` n'existe pas dans les migrations lues → le repli est le chemin normal. À vérifier en base.
+- **CFG-02 — Vercel** (`vercel.json`) : seul un cron quotidien `0 6 * * *` est déclaré (la route filtre ensuite sur le jour du mois, `REMINDER_DAY_OF_MONTH`, 4 par défaut : cohérent). Pas de `maxDuration` pour la route cron, qui envoie les e-mails séquentiellement : un grand nombre de détaillants peut dépasser la limite de la fonction. Pas de région fixée (proximité avec la région Supabase à vérifier). Les variables d'environnement réelles du projet Vercel n'ont pas pu être contrôlées (voir RELEASE-CHECKLIST, section D).
 - **CFG-01** : `origin/beta/v1.3.0-beta` (commit `e2a2e59`, mise à jour de dépendances) diverge de `master` ; à fusionner ou supprimer pour éviter deux lignes de beta.
 
 ---
@@ -106,4 +123,21 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 - **Isolation des données** : politiques RLS lues (0002, 0007, 0011, 0015) — un détaillant ne lit que ses lignes via `my_retailer_id()` ; `profiles` en lecture seule pour le détaillant ; `vw_current_stock` en `security_invoker` (0012).
 - **Concurrence** : verrous `FOR UPDATE` et `pg_advisory_xact_lock` par détaillant (0013) ; idempotence de `post_consignment`.
 - **Sessions** : `getUser()` côté serveur (proxy, routes API), pas `getSession()`.
-- **Non audités** (hors budget de cette passe) : UX/UI et responsive (pages `src/app/**`), accessibilité, contenu des politiques de `0011`, configuration réelle du projet Vercel et Supabase (URL de redirection autorisées, SMTP).
+## UX/UI et responsive (analyse statique uniquement)
+
+Aucune capture ni test sur appareil réel : constats issus de la lecture du code.
+- Interface 100 % classes utilitaires Tailwind ; viewport `device-width` ; PWA (manifeste, icônes 192/512, `apple-touch-icon`).
+- Tableaux : 7 pages contiennent un `<table>`, 5 d'entre elles ont un conteneur `overflow-x-auto`. **`src/app/retailer/adjustments/page.tsx` et `src/app/supplier/export/page.tsx` n'en ont pas** (un autre mécanisme de défilement n'est pas exclu) : risque de débordement horizontal sur mobile (UX-04, P2, à vérifier visuellement). Critère : aucun défilement horizontal de la page entière à 375 px de large.
+- Points d'accessibilité relevés : UX-01, UX-02, UX-03 ; 43 occurrences de `label`/`aria-*`/`alt` sur 12 fichiers, ce qui suggère une couverture partielle des formulaires (à vérifier page par page).
+- À faire avec un navigateur : passes Lighthouse (accessibilité, PWA) et revue visuelle mobile/tablette/bureau de `/login`, `/retailer/*`, `/supplier/*`.
+
+## Configuration Supabase et Vercel
+
+- **Dépôt** : migrations 0001–0020 lues (RLS, RPC, storage), `vercel.json`, `next.config.js`, CI. Voir SEC-01, SEC-04, CFG-02.
+- **Non vérifiable depuis le code** : URL de redirection autorisées et SMTP côté Supabase Auth, politiques réellement appliquées en base (la migration 0011 a été partiellement appliquée une fois, cf. en-tête de 0015 : l'état réel est à comparer au dépôt), variables d'environnement et version Node du projet Vercel. Procédure : `supabase db diff` / comparaison des politiques en staging, relevé des variables Vercel.
+
+## Documentation
+
+- Incohérence sur l'en-tête d'authentification du cron entre `docs/admin-guide.md` (Bearer) et `docs/STATUS.md`, `docs/architecture-reminders.md`, `docs/beta-ops-checklist.md` (`x-cron-secret`) : à aligner après `fix/cron-vercel-auth`.
+- `docs/archive/` contient des identifiants de test (SEC-02).
+- Guides utilisateur et admin présents (`docs/user-guide.md`, `docs/admin-guide.md`) ; non relus en détail pour l'exactitude fonctionnelle.

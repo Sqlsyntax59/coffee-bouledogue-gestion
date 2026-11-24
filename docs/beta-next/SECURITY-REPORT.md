@@ -27,7 +27,9 @@ Scripts d'installation bloqués par npm (`allowScripts`) : `@sentry/cli` (postin
 
 - Poste de développement : `v27.0.0-alpha` (version instable, **à ne pas utiliser**).
 - CI : Node 20 (fin de vie annoncée : avril 2026) → passé à **24** dans `chore/ci-node`.
-- `.nvmrc` = `24`, `engines.node = ">=22"`. Next 16 exige ≥ 20.9. Confirmer le statut LTS actuel sur nodejs.org/releases avant la bêta ; vérifier aussi la version Node configurée dans le projet Vercel.
+- **Statut vérifié le 2026-11-24** ([nodejs.org/about/releases](https://nodejs.org/about/releases/), [calendrier des versions](https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule)) : Node **26** est LTS depuis octobre 2026 (sortie avril 2026) ; Node **24** est toujours une ligne LTS. Node 27 (alpha) est la version installée sur le poste : à désinstaller.
+- **Recommandation** : **Node 24** pour la bêta (ligne LTS déjà éprouvée, compatibilité Next 16 / Sentry / Vercel). Évaluer Node 26 après la bêta, quand la CI aura passé dessus. Les dates de fin de vie exactes de la ligne 24 ne figurent pas dans les sources consultées : à lire dans le calendrier officiel.
+- `.nvmrc` = `24`, `engines.node = ">=22"`. Next 16 exige ≥ 20.9. Vérifier la version Node configurée dans le projet Vercel (non accessible depuis ce poste).
 
 ## 3. Secrets
 

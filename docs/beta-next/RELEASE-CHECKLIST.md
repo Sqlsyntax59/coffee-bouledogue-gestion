@@ -7,7 +7,11 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [ ] Branches Next 16 / proxy / CI relues et mergées (ordre : voir ROADMAP)
 - [x] `tsc --noEmit` OK (sur les branches modifiées)
 - [x] `npm run build` OK (Next 16, `proxy.ts`)
-- [ ] Node LTS confirmé sur nodejs.org et dans les réglages du projet Vercel
+- [x] Statut LTS confirmé (24 et 26 en LTS au 2026-11-24 ; recommandation : 24)
+- [ ] Version Node du projet Vercel alignée sur 24
+- [ ] Service Worker : exclure les pages authentifiées du cache (SEC-08)
+- [ ] Accessibilité : zoom autorisé, `Modal` accessible (UX-01, UX-02)
+- [ ] Revue visuelle mobile (375 px) des pages avec tableaux, dont `retailer/adjustments` et `supplier/export` (UX-04)
 - [ ] Décision documentée sur les 5 vulnérabilités modérées Sentry/glob (proposition : accepter)
 
 ## B. Sécurité

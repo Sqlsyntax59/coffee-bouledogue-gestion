@@ -17,6 +17,12 @@ Date : 2026-11-24 · Poste : Windows 11, Node v27.0.0-alpha (non LTS), npm 12.1.
 
 Le build local n'utilise pas de vraies clés Supabase ; il valide la compilation et la génération des pages, pas le fonctionnement.
 
+## Blocage constaté pour les tests nécessitant Supabase
+
+Vérifié sur ce poste le 2026-11-24 : Docker absent, CLI Supabase non installée, `.env.local` contenant encore les valeurs d'exemple (`https://your-project-id.supabase.co`). Les suites ci-dessous ne peuvent donc **pas** tourner ici, ni en local ni contre un staging. Aucun accès au Supabase du propriétaire n'a été demandé ni utilisé, et rien n'a été exécuté contre la production.
+
+Déblocage possible : (a) clés d'un projet Supabase de **staging** dans `.env.local`, ou (b) installer Docker Desktop + Supabase CLI et lancer `supabase start` (les 20 migrations s'appliquent à une base locale jetable).
+
 ## Non exécuté (et pourquoi)
 
 | Suite | Commande | Prérequis manquant |
