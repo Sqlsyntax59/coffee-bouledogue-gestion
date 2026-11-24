@@ -17,6 +17,9 @@ Modifications préparées en branches, **non mergées**. Format : branche · com
 - `fix/proxy-no-redirect-loop` · `a983fa7` · plus de boucle de redirection pour un utilisateur connecté sans profil. (AUTH-01)
 - `fix/rpc-create-consignment-guard` · `349f3be` · migration `0021_secure_create_consignment.sql` : garde `is_supplier()`, validation, `REVOKE` PUBLIC/anon. **Non appliquée, SQL non exécuté.** (SEC-01)
 
+- `fix/service-worker-static-cache` · le Service Worker (v2) ne met plus en cache que les ressources statiques ; les pages authentifiées ne sont plus stockées. Non testé dans un navigateur. (SEC-08)
+- `fix/a11y-allow-zoom` · retrait de `maximumScale: 1` dans le viewport. (UX-01)
+
 ## Documentation
 - `docs/beta-next` · ce dossier.
 

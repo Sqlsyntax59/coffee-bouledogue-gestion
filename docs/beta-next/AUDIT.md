@@ -17,8 +17,8 @@ Statut : `corrigé (branche)` = correctif prêt, non mergé · `ouvert` = non tr
 | AUTH-01 | P1 | Boucle de redirection pour utilisateur sans profil | corrigé (branche `fix/proxy-no-redirect-loop`) |
 | BIZ-01 | P1 | `cancel_consignment` peut rendre le stock négatif | ouvert |
 | BIZ-02 | P1 | Un détaillant peut s'ajouter du stock via `create_adjustment` | ouvert (décision métier) |
-| SEC-08 | P1 | Service Worker : met en cache toutes les pages GET authentifiées, y compris après déconnexion | ouvert |
-| UX-01 | P2 | `maximumScale: 1` interdit le zoom (accessibilité) | ouvert |
+| SEC-08 | P1 | Service Worker : met en cache toutes les pages GET authentifiées, y compris après déconnexion | corrigé (branche `fix/service-worker-static-cache`, à tester dans un navigateur) |
+| UX-01 | P2 | `maximumScale: 1` interdit le zoom (accessibilité) | corrigé (branche `fix/a11y-allow-zoom`) |
 | UX-02 | P2 | `Modal` sans rôle `dialog`, sans piège de focus, bouton de fermeture sans nom accessible | ouvert |
 | UX-03 | P2 | `AuthGuard` côté client : écran « Vérification… » sans message d'erreur ; double contrôle avec le proxy | ouvert |
 | UX-04 | P2 | Tableaux sans `overflow-x-auto` (`retailer/adjustments`, `supplier/export`), débordement mobile possible | ouvert (à vérifier) |

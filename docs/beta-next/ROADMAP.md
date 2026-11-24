@@ -13,7 +13,9 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 5. `fix/cron-vercel-auth` — OPS-01 (indépendante, part de `chore/ci-node`).
 6. `fix/proxy-no-redirect-loop` — AUTH-01 (part de `chore/proxy-migration`).
 7. `fix/rpc-create-consignment-guard` — SEC-01 : fichier de migration seulement.
-8. `docs/beta-next` — ces rapports.
+8. `fix/service-worker-static-cache` — SEC-08 (part de `chore/ci-node`).
+9. `fix/a11y-allow-zoom` — UX-01 (part de `chore/ci-node`).
+10. `docs/beta-next` — ces rapports.
 
 ## Phase 1 — Bloquants bêta (P0/P1)
 
@@ -25,7 +27,7 @@ Ordre de merge : la PR #1 d'abord, puis les branches suivantes (elles sont empil
 | Garde de stock négatif dans `cancel_consignment` | BIZ-01 | — | non |
 | Trancher la règle des ajustements positifs | BIZ-02 | — | **oui** (décision métier) |
 | Lancer E2E + RLS + concurrence sur staging | TEST-01 | clés staging ou Docker + Supabase CLI | oui |
-| Restreindre le cache du Service Worker aux ressources statiques | SEC-08 | — | non |
+| Tester le Service Worker v2 dans un navigateur (hors ligne après déconnexion) | SEC-08 | merge de la branche | non |
 
 ## Phase 2 — Durcissement (P2)
 
