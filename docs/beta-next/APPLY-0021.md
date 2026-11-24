@@ -1,5 +1,7 @@
 # Procédure — appliquer la migration 0021 (SEC-01)
 
+> **Remplacé par [`APPLY-MIGRATIONS.md`](APPLY-MIGRATIONS.md)**, qui couvre 0021 à 0024, l'ordre de déploiement et le retour arrière. Conservé pour mémoire.
+
 À exécuter **par le propriétaire**, d'abord sur le **staging**, puis en production. Aucune de ces étapes n'a été jouée par l'assistant sur un environnement réel.
 
 > **`0023_delete_retailer_atomic.sql`** (ARCH-02, branche `fix/delete-retailer-atomic`) s'applique après `0022` ; elle ajoute la RPC `delete_retailer_if_empty`, réservée au `service_role`. Elle est utilisée par la route `delete-retailer` de la branche `fix/delete-retailer-atomic` : **appliquer `0023` avant de déployer ce code**, sinon la suppression d'un détaillant renverra une erreur 500. Vérification après application : `SELECT grantee FROM information_schema.routine_privileges WHERE routine_name = 'delete_retailer_if_empty'` ne doit lister que `service_role` (et le propriétaire).

@@ -5,6 +5,42 @@ Node : le Node installé sur le poste est **v27.0.0-alpha** (non LTS). Les tests
 
 **Aucun test n'a été exécuté contre Supabase de production ni contre un staging.** Tous les tests base de données ont tourné sur une base **locale jetable** (Supabase CLI + Docker Desktop, installés avec l'accord du propriétaire, option B).
 
+## Validation de la branche intégrée `release/1.4.0-beta.1` (Phase 2)
+
+Les résultats des sections suivantes ont été obtenus sur des **branches séparées** pendant la phase 1. La validation qui fait foi est celle de la **branche intégrée**, par `npm run verify:local` (Node 24.22.3, base locale vierge, serveur de production `next start`), exécutée en entier avec succès une fois (la suite Playwright, 48/48, a passé une seconde fois pendant la vérification par mutation) :
+
+| Étape | Résultat |
+|-------|----------|
+| `npm ci` (depuis le lockfile) | OK, 273 paquets |
+| typecheck / build de production | OK |
+| 24 migrations sur base vierge | OK |
+| `seed:local` | OK |
+| Tests de migrations (`scripts/migration-tests.ts`) | 8/8 |
+| Tests RLS (`scripts/rls-tests.ts`) | 14/14 |
+| Tests de concurrence | 6/6 |
+| Tests RPC / ledger (`scripts/ledger-tests.ts`) | 20/20 |
+| Playwright : E2E métier, API admin, cron, sécurité navigateur, responsive | 48/48 |
+| `npm audit --audit-level=high` | OK (5 modérées) |
+
+**Vérification par mutation** (la version d'avant chaque correctif est remise en place ; la suite concernée doit échouer) : 12/12 détectés.
+
+| Correctif | Suite qui échoue sans lui |
+|-----------|---------------------------|
+| SEC-01 (migration 0021) | ledger-tests, rls-tests |
+| BIZ-01 (0022) | ledger-tests |
+| ARCH-02 (0023) | ledger-tests |
+| durcissement (0024) | migration-tests |
+| OPS-01 (cron Bearer) | cron.spec (2 tests) |
+| OPS-02 (cron retry) | cron.spec (1 test) |
+| AUTH-01 (proxy sans profil) | security.browser.spec |
+| SEC-08 (Service Worker) | security.browser.spec |
+| UX-02 (Modal) | security.browser.spec |
+| UX-01 (zoom) | retailer.responsive.spec |
+| UX-05 (message ventes) | retailer.sales-report |
+| ARCH-01 / QUAL-01 (routes admin) | api.admin.spec (4 tests) |
+
+Limites : Windows uniquement, données de seed, une seule base locale ; jamais staging ni production ; la CI GitHub n'exécute pas encore ces suites. Les anomalies ci-dessous ont été reproduites ou confirmées lors des phases précédentes ; AUTH-01, qui n'avait été que déduite du code, est désormais confirmée (le test échoue avec l'ancien proxy).
+
 ## Environnement de test local
 
 - Docker Desktop 4.100.1 ; Supabase CLI (via `npx supabase`) ; `supabase init` (config versionnée dans `chore/supabase-local-config`) ; `supabase start`.

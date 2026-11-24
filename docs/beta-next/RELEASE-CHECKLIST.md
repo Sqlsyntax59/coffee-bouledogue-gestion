@@ -1,48 +1,48 @@
-# RELEASE CHECKLIST — beta-next
+# RELEASE CHECKLIST — 1.4.0-beta.1
 
-Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2026-11-24.
+Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2026-11-24. Verdict global : `GO-NO-GO.md` (GO staging, NO-GO production).
 
-## A. Code et dépendances
-- [ ] PR #1 relue et mergée par le propriétaire
-- [ ] Branches Next 16 / proxy / CI relues et mergées (ordre : voir ROADMAP)
-- [x] `tsc --noEmit` OK (sur les branches modifiées)
-- [x] `npm run build` OK (Next 16, `proxy.ts`)
-- [x] Statut LTS confirmé (24 et 26 en LTS au 2026-11-24 ; recommandation : 24)
+## A. Code, dépendances, environnement
+- [x] Branche d'intégration `release/1.4.0-beta.1` construite depuis `master` (16 fusions sans conflit)
+- [x] Installation reproductible (`npm ci`), typecheck, build de production sur la branche intégrée
+- [x] Node : 24 LTS recommandé (24 et 26 en LTS au 2026-11-24) ; `.nvmrc`, CI, `engines >=22 <27` + `engine-strict`
+- [x] Dépendances mises à jour dans leurs plages ; `npm audit` : 0 critique, 0 haute, 5 modérées acceptées (chaîne de build Sentry/glob)
+- [x] `beta/v1.3.0-beta` analysée (dépendances seulement) et reprise ; version 1.4.0-beta.1
+- [ ] PR relue et fusionnée par le propriétaire (la PR #1 est remplacée par la PR de release)
 - [ ] Version Node du projet Vercel alignée sur 24
-- [x] Service Worker : pages authentifiées exclues du cache (SEC-08), vérifié en navigateur sur base locale (branche à merger)
-- [x] Accessibilité : zoom autorisé (UX-01) et `Modal` accessible (UX-02, vérifié en navigateur) ; branches à merger. Lecteur d'écran non testé.
-- [x] Pas de débordement horizontal à 375 px sur 10 pages avec les données de seed (UX-04 non confirmé) ; à revérifier avec des tableaux remplis, sur appareil réel
-- [ ] Décision documentée sur les 5 vulnérabilités modérées Sentry/glob (proposition : accepter)
 
 ## B. Sécurité
-- [ ] Migration `0021` relue, appliquée sur **staging**, testée (anon, détaillant, admin)
-- [ ] Migration `0021` appliquée en production (validation explicite du propriétaire)
-- [ ] Mots de passe des comptes de test changés ; identifiants retirés des e2e/scripts/docs (SEC-02)
+- [x] SEC-01 (P0) corrigé (migration 0021), reproduit avant / refusé après, protégé par tests
+- [x] Durcissement anon (migration 0024), BIZ-01 (0022), ARCH-02 (0023) : écrits et validés **en local**
+- [x] SEC-08 (Service Worker), AUTH-01 (boucle), OPS-01/02 (cron), QUAL-01/ARCH-01 (routes admin) : corrigés et protégés par tests
+- [x] Identifiants retirés du code (E2E, scripts, docs d'archive) ; seeds protégés contre les bases distantes
+- [ ] **Mots de passe des comptes réels changés (admin et détaillant)** — SEC-02, priorité absolue
+- [ ] Historique git : décision sur la réécriture (opération destructive, autorisation requise)
 - [ ] Ancien token GitHub révoqué, nouveau limité au dépôt
-- [ ] Décision BIZ-02 (ajustements positifs) prise
-- [x] Garde stock négatif sur `cancel_consignment` (BIZ-01) : migration `0022` écrite et validée sur base locale
-- [ ] Migration `0022` appliquée sur staging puis production, après `0021` (voir APPLY-0021.md)
+- [ ] Décision BIZ-02 (D1 à D5, `BIZ-02-SPEC.md`)
 
-## C. Tests
-- [x] `npm run test:e2e` — 16/16 sur **base locale** (après correctif UX-05 et jeu de données local)
-- [x] `npm run test:rls` — 14/14 sur **base locale**, migration 0021 appliquée
-- [x] `npm run test:concurrency` — 6/6 sur **base locale**
-- [x] SEC-01 reproduit avant `0021` (anon et détaillant autorisés) et refusé après, sur base locale
-- [ ] Mêmes suites sur le **staging** (Supabase réel, données réelles)
-- [ ] Seed autonome pour rejouer les E2E sans données de production (TEST-02)
-- [x] Compte sans profil : `/login` accessible, pas de boucle (navigateur, base locale)
-- [x] Cron : authentification `Authorization: Bearer` et `x-cron-secret` acceptées, autres refusées (local) ; envoi réel non testé
-- [ ] Invitation et réinitialisation de mot de passe bout en bout
+## C. Tests (branche intégrée, base Supabase locale vierge)
+- [x] Migrations : 24 appliquées, 8/8 tests structurels
+- [x] RLS 14/14 · concurrence 6/6 · RPC/ledger 20/20
+- [x] Playwright 48/48 sur le serveur de production : E2E métier, API admin, cron, sécurité navigateur, responsive 375 px, zoom
+- [x] Vérification par mutation : 12 correctifs sur 12 détectés par les tests
+- [ ] Mêmes suites ou test de fumée sur le **staging** (`STAGING-DEPLOYMENT.md` §4)
+- [ ] Job CI exécutant les suites base de données (Supabase CLI sur GitHub Actions)
+- [ ] Lecteur d'écran, Lighthouse, appareils réels, invitation/réinitialisation de mot de passe de bout en bout, envoi réel d'e-mails
 
-## D. Exploitation
-- [ ] Variables d'environnement Vercel : `CRON_SECRET`, `RESEND_API_KEY`, `APP_URL`/`NEXT_PUBLIC_SITE_URL`, Supabase, Sentry
-- [ ] Cron : exécution constatée dans les logs Vercel (code 200, pas 401)
+## D. Exploitation (propriétaire)
+- [ ] Sauvegarde de la base + restauration testée sur le staging (`BACKUP-RESTORE.md`)
+- [ ] État réel des migrations et des politiques RLS comparé au dépôt (`APPLY-MIGRATIONS.md` §3)
+- [ ] Migrations 0021 → 0024 appliquées sur le staging, puis la production, **avant** le déploiement du code
+- [ ] Variables d'environnement Vercel : `CRON_SECRET`, `RESEND_API_KEY`, `NEXT_PUBLIC_SITE_URL`, Supabase, Sentry
+- [ ] Cron : exécution constatée dans les logs Vercel (200, pas 401)
 - [ ] `REMINDER_FROM_EMAIL` sur un domaine vérifié chez Resend
-- [ ] URL de redirection Auth Supabase limitées au domaine de production
-- [ ] Sauvegarde de la base avant toute migration de production
+- [ ] URL de redirection Auth Supabase limitées au domaine concerné
 
 ## E. Documentation et publication
-- [ ] `docs/CHANGELOG.md` principal mis à jour pour la bêta
-- [ ] `docs/STATUS.md` et `admin-guide.md` alignés sur l'en-tête d'auth du cron
-- [ ] Sort de la branche `beta/v1.3.0-beta` décidé
-- [ ] Tag/release créé (par le propriétaire)
+- [x] `docs/CHANGELOG.md` : entrée 1.4.0-beta.1
+- [x] Procédures : migrations, sauvegarde/restauration, staging, retour arrière
+- [x] Rapport GO / NO-GO, STATUS
+- [ ] `docs/STATUS.md` (ancien) et `admin-guide.md` alignés sur l'en-tête d'authentification du cron
+- [ ] Sort du tag `v1.3.0-beta` et de la branche `beta/v1.3.0-beta` décidé (non touchés)
+- [ ] Tag/release 1.4.0-beta.1 créé par le propriétaire après la production
