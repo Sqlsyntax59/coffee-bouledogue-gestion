@@ -31,7 +31,7 @@ Date : 2026-11-24 · Branche : `release/1.4.0-beta.1` · PR vers `master` ouvert
 
 | # | Condition | Où |
 |---|-----------|----|
-| C1 | **Changer maintenant le mot de passe du compte admin et du compte détaillant réel** (SEC-02 : l'indice dans les sources suggère un mot de passe trivial inchangé). Indépendant de la release. | Supabase Auth |
+| C1 | ~~Changer le mot de passe du compte admin et du compte détaillant réel~~ — **décision du propriétaire (2026-11-24) : les mots de passe ne sont pas remplacés.** Le risque SEC-02 est **accepté** (voir « Risques résiduels »). Il ne bloque plus le verdict, mais reste ouvert. | — |
 | C2 | Sauvegarder la base et tester une restauration sur le staging | `BACKUP-RESTORE.md` |
 | C3 | Comparer l'état réel des politiques RLS et de l'historique de migrations avec le dépôt (la migration 0011 a été partiellement appliquée une fois) | `APPLY-MIGRATIONS.md` §3 |
 | C4 | Appliquer 0021 → 0024 sur le **staging**, puis déployer le code sur un Preview Vercel et dérouler le test de fumée | `APPLY-MIGRATIONS.md`, `STAGING-DEPLOYMENT.md` |
@@ -47,6 +47,7 @@ Date : 2026-11-24 · Branche : `release/1.4.0-beta.1` · PR vers `master` ouvert
 
 | Risque | Gravité | Traitement |
 |--------|---------|------------|
+| **SEC-02 — mots de passe des comptes réels non remplacés** : les valeurs ont été lisibles dans le dépôt et le restent dans l'historique git ; le compte admin a très probablement (déduction, non vérifiée) un mot de passe trivial | **élevée** | **Risque accepté par le propriétaire.** Réduit sans changer les mots de passe : activer la double authentification et les protections d'Auth dans Supabase, limiter l'accès au dépôt et aux jetons GitHub, surveiller les journaux d'authentification. Réévaluer si le dépôt est partagé ou rendu public. |
 | 5 vulnérabilités modérées dans la chaîne de build du plugin Sentry (`glob`, `minimatch`), aucune en production ; pas de correctif amont | faible | acceptée, à réévaluer à chaque mise à jour Sentry |
 | Limiteur de débit en mémoire (inefficace sur Vercel serverless) | moyenne | non traité ; à remplacer par un contrôle côté Vercel ou un stockage partagé |
 | Le fournisseur peut encore insérer/supprimer directement dans le ledger (SEC-04) | moyenne | lié à BIZ-02 (D2) |

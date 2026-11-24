@@ -16,7 +16,7 @@ Cocher uniquement ce qui a été **effectivement fait et vérifié**. État au 2
 - [x] Durcissement anon (migration 0024), BIZ-01 (0022), ARCH-02 (0023) : écrits et validés **en local**
 - [x] SEC-08 (Service Worker), AUTH-01 (boucle), OPS-01/02 (cron), QUAL-01/ARCH-01 (routes admin) : corrigés et protégés par tests
 - [x] Identifiants retirés du code (E2E, scripts, docs d'archive) ; seeds protégés contre les bases distantes
-- [ ] **Mots de passe des comptes réels changés (admin et détaillant)** — SEC-02, priorité absolue
+- [x] Mots de passe des comptes réels (admin et détaillant) : **non remplacés, risque SEC-02 accepté par le propriétaire (2026-11-24)** ; mesures atténuantes recommandées dans `GO-NO-GO.md`
 - [ ] Historique git : décision sur la réécriture (opération destructive, autorisation requise)
 - [ ] Ancien token GitHub révoqué, nouveau limité au dépôt
 - [ ] Décision BIZ-02 (D1 à D5, `BIZ-02-SPEC.md`)

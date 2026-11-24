@@ -19,7 +19,7 @@ Tout ce qui pouvait être fait localement, sans accès distant et sans décision
 - **Boucle de redirection AUTH-01** : confirmée par mutation (le test échoue avec l'ancien proxy), alors qu'elle n'avait été que déduite avant.
 
 ## Actions humaines nécessaires (présentées une seule fois)
-1. **Changer les mots de passe du compte admin et du compte détaillant réel** (priorité absolue, indépendante de la release).
+1. ~~Changer les mots de passe du compte admin et du compte détaillant réel~~ : **le propriétaire a décidé de ne pas les remplacer (2026-11-24)** ; risque SEC-02 accepté et tracé dans `GO-NO-GO.md`.
 2. Fournir/ créer un **Supabase de staging** et un déploiement Vercel Preview ; suivre `STAGING-DEPLOYMENT.md`.
 3. Sauvegarder la base (`BACKUP-RESTORE.md`) avant toute migration.
 4. Appliquer 0021 → 0024 sur le staging, puis la production (`APPLY-MIGRATIONS.md`).
