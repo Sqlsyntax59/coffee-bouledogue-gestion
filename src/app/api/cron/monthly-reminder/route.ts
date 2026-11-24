@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
     retailers = missingRetailers
   }
 
-  const counts = { scanned: retailers.length, inserted: 0, sent: 0, dry_run: 0, failed: 0, skipped: 0 }
+  const counts = { scanned: retailers.length, inserted: 0, sent: 0, dry_run: 0, failed: 0, skipped: 0, retried: 0 }
 
   for (const r of retailers) {
     try {
@@ -151,9 +151,41 @@ export async function GET(request: NextRequest) {
         })
 
       if (insertErr) {
-        // UNIQUE violation = already processed
+        // UNIQUE violation = already processed, unless the previous attempt FAILED
         if (insertErr.code === '23505') {
-          counts.skipped++
+          const { data: existing } = await adminClient
+            .from('reminder_logs')
+            .select('status')
+            .eq('retailer_id', r.retailer_id)
+            .eq('period', targetPeriod)
+            .eq('reminder_type', 'MONTHLY_MISSING_REPORT')
+            .maybeSingle()
+
+          if (dryRun || existing?.status !== 'FAILED') {
+            counts.skipped++
+            continue
+          }
+
+          // Retry a previously failed reminder
+          counts.retried++
+          try {
+            await sendEmail(r.email, r.name, targetPeriod)
+            await adminClient
+              .from('reminder_logs')
+              .update({ status: 'SENT', error: null })
+              .eq('retailer_id', r.retailer_id)
+              .eq('period', targetPeriod)
+              .eq('reminder_type', 'MONTHLY_MISSING_REPORT')
+            counts.sent++
+          } catch (retryErr) {
+            await adminClient
+              .from('reminder_logs')
+              .update({ error: (retryErr as Error).message })
+              .eq('retailer_id', r.retailer_id)
+              .eq('period', targetPeriod)
+              .eq('reminder_type', 'MONTHLY_MISSING_REPORT')
+            counts.failed++
+          }
           continue
         }
         throw new Error(insertErr.message)
