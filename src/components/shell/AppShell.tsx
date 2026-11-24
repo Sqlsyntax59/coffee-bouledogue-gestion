@@ -180,9 +180,12 @@ export default function AppShell({ role, children }: { role: ShellRole; children
         </div>
       </header>
 
-      <main className="relative px-4 sm:px-6 lg:px-10 pt-3 lg:pt-8 pb-28 lg:pb-12">
-        <div key={pathname} className="mx-auto max-w-[1240px] animate-page-in">
-          {children}
+      <main className="relative px-4 sm:px-6 lg:pl-4 lg:pr-6 pt-3 lg:pt-3 pb-28 lg:pb-3">
+        {/* Desktop: the page sits inside a glass bezel, like an instrument panel. */}
+        <div className="mx-auto max-w-[1320px] lg:bezel lg:min-h-[calc(100vh-1.5rem)]">
+          <div key={pathname} className="animate-page-in">
+            {children}
+          </div>
         </div>
       </main>
 

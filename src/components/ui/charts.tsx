@@ -136,7 +136,7 @@ export function AreaChart({
       {hover !== null && data[hover] && w > 0 && (
         <ChartTooltip x={pts[hover][0]} y={pts[hover][1]} containerWidth={w} title={data[hover].detail ?? data[hover].label} value={`${fmt(data[hover].value)} ${unit}`} />
       )}
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>{ariaLabel}</caption>
         <tbody>
           {data.map((d, i) => (
@@ -146,7 +146,7 @@ export function AreaChart({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   )
 }
@@ -155,11 +155,203 @@ function ChartTooltip({ x, y, containerWidth, title, value }: { x: number; y: nu
   const left = Math.min(Math.max(x, 70), containerWidth - 70)
   return (
     <div
-      className="glass backdrop-blur-xl pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-ctrl px-3 py-2 text-center animate-fade"
+      className="glass no-glint backdrop-blur-xl pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full !rounded-ctrl px-3 py-2 text-center animate-fade"
       style={{ left, top: y - 14, animationDuration: '160ms' }}
     >
       <div className="text-[11px] text-ink-3 whitespace-nowrap">{title}</div>
       <div className="type-numeral text-[15px] text-ink whitespace-nowrap">{value}</div>
+    </div>
+  )
+}
+
+/* --------------------------------------------------------------------------
+   Column chart — magnitude per category (e.g. stock per depot). Lit amber
+   columns: bright cap fading into the dark, value printed above each column.
+   -------------------------------------------------------------------------- */
+
+export type ColumnDatum = { label: string; value: number; detail?: string }
+
+export function ColumnChart({
+  data,
+  height = 260,
+  unit = 'unités',
+  ariaLabel,
+  showValues = true,
+}: {
+  data: ColumnDatum[]
+  height?: number
+  unit?: string
+  ariaLabel: string
+  showValues?: boolean
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const [hover, setHover] = useState<number | null>(null)
+
+  const padL = 44
+  const padR = 8
+  const padT = 26
+  const padB = 30
+  const w = Math.max(0, width)
+  const innerW = Math.max(1, w - padL - padR)
+  const innerH = height - padT - padB
+  const niceMax = niceCeil(Math.max(1, ...data.map((d) => d.value)))
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => niceMax * f)
+  const band = innerW / Math.max(1, data.length)
+  const barW = Math.max(10, Math.min(46, band * 0.38))
+  const y = (v: number) => padT + innerH - (v / niceMax) * innerH
+  const cx = (i: number) => padL + band * i + band / 2
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor(innerW / 64))))
+  const truncate = (s: string) => {
+    const max = Math.max(6, Math.floor(band / 6.2))
+    return s.length > max ? `${s.slice(0, max - 1)}…` : s
+  }
+
+  const column = (x: number, top: number, bw: number, bottom: number) => {
+    const h = bottom - top
+    const r = Math.min(7, bw / 2, h)
+    return `M ${x} ${bottom} L ${x} ${top + r} Q ${x} ${top} ${x + r} ${top} L ${x + bw - r} ${top} Q ${x + bw} ${top} ${x + bw} ${top + r} L ${x + bw} ${bottom} Z`
+  }
+
+  return (
+    <div ref={ref} className="relative w-full" style={{ height }}>
+      {w > 0 && (
+        <svg width={w} height={height} role="img" aria-label={ariaLabel} className="block overflow-visible">
+          <defs>
+            <linearGradient id={`${id}-col`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="rgb(var(--c-accent-2))" />
+              <stop offset="18%" stopColor="rgb(var(--c-accent))" />
+              <stop offset="70%" stopColor="rgb(var(--c-accent))" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="rgb(var(--c-accent))" stopOpacity="0.08" />
+            </linearGradient>
+            <linearGradient id={`${id}-colhi`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+              <stop offset="45%" stopColor="#fff" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+            <filter id={`${id}-glow`} x="-60%" y="-30%" width="220%" height="160%">
+              <feGaussianBlur stdDeviation="7" />
+            </filter>
+          </defs>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="rgb(var(--c-metal))" strokeOpacity={t === 0 ? 0.5 : 0.18} strokeDasharray={t === 0 ? undefined : '3 5'} />
+              <text x={padL - 10} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-3 tabular" fontSize="11">
+                {fmt(t)}
+              </text>
+            </g>
+          ))}
+          {data.map((d, i) => {
+            const x = cx(i) - barW / 2
+            const top = d.value > 0 ? Math.min(y(d.value), padT + innerH - 3) : padT + innerH
+            const bottom = padT + innerH
+            const active = hover === i
+            return (
+              <g key={i} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
+                <rect x={cx(i) - band / 2} y={padT} width={band} height={innerH} fill="transparent" />
+                {d.value > 0 && (
+                  <g style={{ transformBox: 'fill-box', transformOrigin: 'bottom', animation: `grow-y 900ms cubic-bezier(0.16,1,0.3,1) ${i * 60}ms both` }}>
+                    <path d={column(x, top, barW, bottom)} fill="rgb(var(--c-accent))" opacity={active ? 0.55 : 0.32} filter={`url(#${id}-glow)`} />
+                    <path d={column(x, top, barW, bottom)} fill={`url(#${id}-col)`} />
+                    <path d={column(x, top, barW, bottom)} fill={`url(#${id}-colhi)`} />
+                    <line x1={x + 3} x2={x + barW - 3} y1={top + 0.75} y2={top + 0.75} stroke="#FFE2B8" strokeOpacity={0.85} strokeWidth={1.5} strokeLinecap="round" />
+                  </g>
+                )}
+                {showValues && d.value > 0 && (
+                  <text
+                    x={cx(i)}
+                    y={top - 9}
+                    textAnchor="middle"
+                    className="fill-ink tabular animate-fade"
+                    fontSize="12"
+                    fontWeight={600}
+                    style={{ animationDelay: `${300 + i * 60}ms` }}
+                  >
+                    {fmt(d.value)}
+                  </text>
+                )}
+                {(i % labelEvery === 0 || i === data.length - 1) && (
+                  <text x={cx(i)} y={height - 9} textAnchor="middle" className={active ? 'fill-ink' : 'fill-ink-2'} fontSize="12">
+                    {truncate(d.label)}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+      )}
+      {hover !== null && data[hover] && w > 0 && (
+        <ChartTooltip
+          x={cx(hover)}
+          y={data[hover].value > 0 ? y(data[hover].value) - 18 : padT + innerH - 10}
+          containerWidth={w}
+          title={data[hover].detail ?? data[hover].label}
+          value={`${fmt(data[hover].value)} ${unit}`}
+        />
+      )}
+      <div className="sr-only"><table>
+        <caption>{ariaLabel}</caption>
+        <tbody>
+          {data.map((d, i) => (
+            <tr key={i}>
+              <th scope="row">{d.detail ?? d.label}</th>
+              <td>
+                {d.value} {unit}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </div>
+  )
+}
+
+/* --------------------------------------------------------------------------
+   Split KPI — headline figure + secondary figures behind a hairline divider
+   -------------------------------------------------------------------------- */
+
+export function KpiSplit({
+  icon,
+  value,
+  suffix,
+  label,
+  tone = 'default',
+  stats,
+  delay = 0,
+}: {
+  icon: IconName
+  value: number
+  suffix?: string
+  label: string
+  tone?: 'default' | 'ok' | 'crit' | 'amber'
+  stats: { value: number; label: string }[]
+  delay?: number
+}) {
+  const shown = useCountUp(value)
+  const color = tone === 'ok' ? 'text-ok-ink' : tone === 'crit' ? 'text-crit-ink' : tone === 'amber' ? 'text-amber-ink' : 'text-ink'
+  return (
+    <div className="glass p-4 sm:p-5 animate-rise flex items-stretch gap-4 sm:gap-5" data-glow="" style={{ animationDelay: `${delay}ms` }}>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <span className={`icon-tile ${tone === 'ok' ? 'is-ok' : tone === 'crit' ? 'is-crit' : ''}`}>
+          <Icon name={icon} className="w-5 h-5" />
+        </span>
+        <div className="mt-4 text-center">
+          <div className={`type-numeral text-[34px] sm:text-[38px] leading-none ${color}`} style={{ textShadow: '0 0 22px color-mix(in srgb, currentColor 45%, transparent)' }}>
+            {fmt(shown)}
+            {suffix}
+          </div>
+          <div className="mt-2 text-sm text-ink">{label}</div>
+        </div>
+      </div>
+      <div className="w-px self-stretch bg-gradient-to-b from-transparent via-metal/45 to-transparent" aria-hidden="true" />
+      <dl className="w-[42%] shrink-0 flex flex-col justify-center gap-4">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col">
+            <dt className="order-2 mt-1 text-xs leading-snug text-ink-3">{s.label}</dt>
+            <dd className="order-1 type-numeral text-[22px] leading-none text-ink">{fmt(s.value)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
@@ -330,7 +522,6 @@ export function Kpi({
   delay?: number
 }) {
   const shown = useCountUp(value)
-  const toneRing = tone === 'crit' ? 'text-crit-ink bg-crit/10 ring-crit/30' : tone === 'ok' ? 'text-ok-ink bg-ok/10 ring-ok/30' : 'text-amber-ink bg-amber/10 ring-amber/30'
   // A "good" state shows a check, whatever the metric's own icon is.
   const shownIcon: IconName = tone === 'ok' ? 'check' : icon
   return (
@@ -347,8 +538,8 @@ export function Kpi({
             className={`sm:hidden mt-1.5 w-2 h-2 shrink-0 rounded-full ${tone === 'crit' ? 'bg-crit shadow-[0_0_8px_rgb(var(--c-crit))]' : 'bg-ok shadow-[0_0_8px_rgb(var(--c-ok))]'}`}
           />
         )}
-        <span className={`hidden sm:inline-flex shrink-0 items-center justify-center w-8 h-8 rounded-ctrl ring-1 ring-inset ${toneRing}`}>
-          <Icon name={shownIcon} className="w-[17px] h-[17px]" />
+        <span className={`icon-tile !hidden sm:!inline-flex !w-9 !h-9 ${tone === 'ok' ? 'is-ok' : tone === 'crit' ? 'is-crit' : ''}`}>
+          <Icon name={shownIcon} className="w-[18px] h-[18px]" />
         </span>
       </div>
       <div className="mt-2 sm:mt-3 flex items-baseline gap-1.5">
