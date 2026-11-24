@@ -135,206 +135,206 @@ function LoginForm() {
     }
   }
 
+
+  const title = mode === 'login' ? 'Connexion' : mode === 'forgot' ? 'Mot de passe oublié' : 'Nouveau mot de passe'
+
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="max-w-md w-full mx-4">
-        <div className="bg-white/95 backdrop-blur-sm p-8 rounded-2xl shadow-2xl shadow-violet-500/20 border border-violet-200/30">
-          {/* Logo */}
-          <div className="flex justify-center mb-6">
-            <Image
-              src="/boule.png"
-              alt="Logo"
-              width={320}
-              height={320}
-              className="w-48 h-48 sm:w-64 sm:h-64"
+    <AuthFrame title={title}>
+      {/* Mode: LOGIN */}
+      {mode === 'login' && (
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label htmlFor="login-email" className="field-label">Email</label>
+            <input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="field"
+            />
+          </div>
+          <div>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="login-password" className="field-label">Mot de passe</label>
+              <button type="button" onClick={() => setMode('forgot')} className="link text-[13px]">
+                Mot de passe oublié ?
+              </button>
+            </div>
+            <input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="field"
             />
           </div>
 
-          {/* Titre dynamique */}
-          <h1 className="text-2xl font-bold text-center mb-6 text-gray-800">
-            {mode === 'login' && 'Connexion'}
-            {mode === 'forgot' && 'Mot de passe oublié'}
-            {mode === 'recovery' && 'Nouveau mot de passe'}
-          </h1>
-
-          {/* Mode: LOGIN */}
-          {mode === 'login' && (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1.5 text-gray-700">Email</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1.5 text-gray-700">Mot de passe</label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                />
-              </div>
-
-              <div className="flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => setMode('forgot')}
-                  className="text-sm text-violet-400 hover:text-violet-300 hover:underline"
-                >
-                  Mot de passe oublié ?
-                </button>
-              </div>
-
-              {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
-              >
-                {loading ? (
-                  <>
-                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Connexion...
-                  </>
-                ) : (
-                  'Se connecter'
-                )}
-              </button>
-            </form>
-          )}
-
-          {/* Mode: FORGOT PASSWORD */}
-          {mode === 'forgot' && !forgotSuccess && (
-            <form onSubmit={handleForgotPassword} className="space-y-4">
-              <p className="text-sm text-gray-600 mb-4">
-                Entrez votre email et nous vous enverrons un lien pour réinitialiser votre mot de passe.
-              </p>
-              <div>
-                <label className="block text-sm font-medium mb-1.5 text-gray-700">Email</label>
-                <input
-                  type="email"
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
-                  required
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                  placeholder="votre@email.com"
-                />
-              </div>
-
-              {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
-              >
-                {loading ? 'Envoi...' : 'Envoyer le lien'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMode('login')}
-                className="w-full text-sm text-gray-600 hover:text-gray-800"
-              >
-                ← Retour à la connexion
-              </button>
-            </form>
-          )}
-
-          {/* Mode: FORGOT SUCCESS */}
-          {mode === 'forgot' && forgotSuccess && (
-            <div className="space-y-4">
-              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                <p className="text-green-700 text-sm">
-                  ✓ Email envoyé avec succès ! Vérifiez votre boîte de réception.
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setMode('login')
-                  setForgotSuccess(false)
-                  setForgotEmail('')
-                }}
-                className="w-full text-sm text-gray-600 hover:text-gray-800"
-              >
-                ← Retour à la connexion
-              </button>
+          {error && (
+            <div className="alert alert-crit" role="alert">
+              <p>{error}</p>
             </div>
           )}
 
-          {/* Mode: RECOVERY (Reset Password) */}
-          {mode === 'recovery' && (
-            <form onSubmit={handlePasswordReset} className="space-y-4">
-              <p className="text-sm text-gray-600 mb-4">
-                Choisissez un nouveau mot de passe pour votre compte
-              </p>
-              <div>
-                <label className="block text-sm font-medium mb-1.5 text-gray-700">Nouveau mot de passe</label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                  placeholder="Au moins 6 caractères"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1.5 text-gray-700">Confirmer le mot de passe</label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  className="w-full border border-gray-300 px-4 py-2.5 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                  placeholder="Retapez le mot de passe"
-                />
-              </div>
+          <button type="submit" disabled={loading} className="btn btn-primary w-full h-12 text-[15px]">
+            {loading ? (
+              <>
+                <Spinner />
+                Connexion...
+              </>
+            ) : (
+              'Se connecter'
+            )}
+          </button>
+        </form>
+      )}
 
-              {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                  <p className="text-red-700 text-sm">{error}</p>
-                </div>
-              )}
+      {/* Mode: FORGOT PASSWORD */}
+      {mode === 'forgot' && !forgotSuccess && (
+        <form onSubmit={handleForgotPassword} className="space-y-4">
+          <p className="text-sm text-ink-2">
+            Entrez votre email et nous vous enverrons un lien pour réinitialiser votre mot de passe.
+          </p>
+          <div>
+            <label htmlFor="forgot-email" className="field-label">Email</label>
+            <input
+              id="forgot-email"
+              type="email"
+              autoComplete="email"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              required
+              className="field"
+              placeholder="votre@email.com"
+            />
+          </div>
 
-              <button
-                type="submit"
-                disabled={loading || !sessionReady}
-                className="w-full bg-violet-600 text-white py-3 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center font-medium shadow-lg shadow-violet-500/30 transition-all"
-              >
-                {!sessionReady ? (
-                  <>
-                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Préparation...
-                  </>
-                ) : loading ? (
-                  <>
-                    <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Enregistrement...
-                  </>
-                ) : (
-                  'Définir le mot de passe'
-                )}
-              </button>
-            </form>
+          {error && (
+            <div className="alert alert-crit" role="alert">
+              <p>{error}</p>
+            </div>
           )}
+
+          <button type="submit" disabled={loading} className="btn btn-primary w-full h-12 text-[15px]">
+            {loading ? 'Envoi...' : 'Envoyer le lien'}
+          </button>
+
+          <button type="button" onClick={() => setMode('login')} className="btn btn-ghost w-full">
+            ← Retour à la connexion
+          </button>
+        </form>
+      )}
+
+      {/* Mode: FORGOT SUCCESS */}
+      {mode === 'forgot' && forgotSuccess && (
+        <div className="space-y-4">
+          <div className="alert alert-ok" role="status">
+            <p>✓ Email envoyé avec succès ! Vérifiez votre boîte de réception.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login')
+              setForgotSuccess(false)
+              setForgotEmail('')
+            }}
+            className="btn btn-ghost w-full"
+          >
+            ← Retour à la connexion
+          </button>
+        </div>
+      )}
+
+      {/* Mode: RECOVERY (Reset Password) */}
+      {mode === 'recovery' && (
+        <form onSubmit={handlePasswordReset} className="space-y-4">
+          <p className="text-sm text-ink-2">Choisissez un nouveau mot de passe pour votre compte</p>
+          <div>
+            <label htmlFor="new-password" className="field-label">Nouveau mot de passe</label>
+            <input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              minLength={6}
+              className="field"
+              placeholder="Au moins 6 caractères"
+            />
+          </div>
+          <div>
+            <label htmlFor="confirm-password" className="field-label">Confirmer le mot de passe</label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={6}
+              className="field"
+              placeholder="Retapez le mot de passe"
+            />
+          </div>
+
+          {error && (
+            <div className="alert alert-crit" role="alert">
+              <p>{error}</p>
+            </div>
+          )}
+
+          <button type="submit" disabled={loading || !sessionReady} className="btn btn-primary w-full h-12 text-[15px]">
+            {!sessionReady ? (
+              <>
+                <Spinner />
+                Préparation...
+              </>
+            ) : loading ? (
+              <>
+                <Spinner />
+                Enregistrement...
+              </>
+            ) : (
+              'Définir le mot de passe'
+            )}
+          </button>
+        </form>
+      )}
+    </AuthFrame>
+  )
+}
+
+function Spinner() {
+  return <span className="inline-block w-4 h-4 rounded-full border-2 border-amber-on/30 border-t-amber-on animate-spin" aria-hidden="true" />
+}
+
+/** Login frame: one orchestrated entrance (logo light-up, then the glass card). */
+function AuthFrame({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-10 overflow-hidden">
+      {/* Identity watermark: the BouleDogue mascot, ghosted behind the glass */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <Image src="/boule.png" alt="" width={900} height={900} className="w-[130vmin] max-w-none opacity-[0.035] grayscale" />
+      </div>
+
+      <div className="relative w-full max-w-[420px]">
+        <div className="flex flex-col items-center mb-6 animate-rise">
+          <span className="relative">
+            <span aria-hidden="true" className="absolute -inset-6 rounded-full bg-amber/25 blur-2xl" />
+            <Image src="/boule.png" alt="Logo Coffee BouleDogue CBD" width={320} height={320} priority className="relative w-36 h-36 sm:w-44 sm:h-44 drop-shadow-[0_12px_30px_rgba(0,0,0,0.6)]" />
+          </span>
+          <p className="mt-4 type-display text-[22px] text-ink">Coffee BouleDogue</p>
+          <p className="type-label text-[13px] text-ink-3">Supervision des dépôts</p>
+        </div>
+
+        <div className="glass backdrop-blur-xl p-6 sm:p-8 animate-rise delay-2" data-glow="">
+          <span aria-hidden="true" className="absolute top-0 left-10 right-10 h-px bg-gradient-to-r from-transparent via-amber to-transparent" />
+          <h1 className="type-display text-[26px] text-ink mb-6">{title}</h1>
+          {children}
         </div>
       </div>
     </div>
@@ -343,18 +343,17 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="max-w-md w-full mx-4">
-          <div className="bg-white/95 backdrop-blur-sm p-8 rounded-2xl shadow-2xl shadow-violet-500/20 border border-violet-200/30">
-            <div className="flex justify-center mb-6">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-            </div>
-            <p className="text-center text-gray-600">Chargement...</p>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center" role="status">
+          <div className="w-full max-w-[420px] px-4 space-y-3">
+            <div className="skeleton h-40 w-40 mx-auto rounded-full" />
+            <div className="skeleton h-72 rounded-panel" />
+            <span className="sr-only">Chargement...</span>
           </div>
         </div>
-      </div>
-    }>
+      }
+    >
       <LoginForm />
     </Suspense>
   )

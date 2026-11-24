@@ -30,5 +30,9 @@ export default function HomePage() {
     redirect()
   }, [router])
 
-  return <div className="p-4">Redirection...</div>
+  return (
+    <div className="min-h-screen flex items-center justify-center" role="status">
+      <p className="type-label text-sm text-ink-3 animate-fade">Redirection...</p>
+    </div>
+  )
 }

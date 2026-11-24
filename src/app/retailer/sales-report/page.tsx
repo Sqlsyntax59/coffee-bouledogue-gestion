@@ -1,23 +1,15 @@
 'use client'
 
 import { useState, useEffect, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
-import AuthGuard from '@/components/AuthGuard'
-import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
-import { fetchMyProfile, signOut } from '@/lib/auth'
+import { fetchMyProfile } from '@/lib/auth'
 import { thumbUrl } from '@/lib/thumbUrl'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon, { type IconName } from '@/components/ui/Icon'
+import { SkeletonBlock, fmt } from '@/components/ui/charts'
 
-export default function RetailerSalesReportPage() {
-  return (
-    <AuthGuard allowedRoles={['retailer']}>
-      <SalesReportContent />
-    </AuthGuard>
-  )
-}
-
-function SalesReportContent() {
-  const router = useRouter()
+export default function SalesReportContent() {
   const [retailerId, setRetailerId] = useState<string | null>(null)
   const [periodStart, setPeriodStart] = useState('')
   const [periodEnd, setPeriodEnd] = useState('')
@@ -257,163 +249,248 @@ function SalesReportContent() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
-  }
+  const header = (
+    <PageHeader
+      title="Déclaration Ventes Mensuelle"
+      description="Indiquez les quantités vendues sur la période. Une seule déclaration par période ; elle ne peut pas dépasser votre stock."
+    />
+  )
 
   if (loadingData) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-          <p className="text-sm text-gray-400">Chargement...</p>
+      <>
+        {header}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <SkeletonBlock className="h-[420px] rounded-panel" />
+          <SkeletonBlock className="h-[260px] rounded-panel" />
         </div>
-      </div>
+        <span className="sr-only" role="status">Chargement…</span>
+      </>
     )
   }
 
+  const readOnly = !!existingReport
+  const declaredUnits = Object.values(sales).reduce((s, q) => s + (q > 0 ? q : 0), 0)
+  const declaredProducts = Object.values(sales).filter((q) => q > 0).length
+  const tone = messageTone(message)
+
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Déclaration Ventes Mensuelle</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
+    <>
+      {header}
+
+      {existingReport && (
+        <div className="alert alert-warn mb-6" role="status">
+          <Icon name="alert" className="w-5 h-5 shrink-0 mt-px" />
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold">Rapport existant pour cette période</p>
+            <p className="mt-1 opacity-90">Créé le {new Date(existingReport.created_at).toLocaleString('fr-FR')}</p>
+            <p className="mt-1 opacity-90">Les valeurs ci-dessous sont affichées en lecture seule.</p>
+          </div>
+          <button type="button" onClick={handleDeleteExisting} disabled={loading} className="btn btn-danger btn-sm shrink-0">
+            <Icon name="trash" className="w-4 h-4" />
+            Supprimer
           </button>
         </div>
+      )}
 
-        <NavRetailer />
-
-        {existingReport && (
-          <div className="mb-6 bg-yellow-50 border border-yellow-300 rounded p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="font-semibold text-yellow-800">⚠️ Rapport existant pour cette période</p>
-                <p className="text-sm text-yellow-700 mt-1">
-                  Créé le {new Date(existingReport.created_at).toLocaleString('fr-FR')}
-                </p>
-                <p className="text-sm text-yellow-700 mt-2">
-                  Les valeurs ci-dessous sont affichées en lecture seule.
-                </p>
-              </div>
-              <button
-                onClick={handleDeleteExisting}
-                disabled={loading}
-                className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 disabled:opacity-50"
-              >
-                Supprimer
-              </button>
-            </div>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <form
+        onSubmit={handleSubmit}
+        className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:[grid-template-areas:'products_period'_'products_submit'] lg:grid-rows-[auto_1fr]"
+      >
+        {/* Period & note */}
+        <Panel className="animate-rise delay-1 lg:[grid-area:period]" title="Période" description="Par défaut : le mois précédent complet.">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3 [&_input]:min-w-0">
             <div>
-              <label className="block text-sm font-medium mb-1">Période début</label>
+              <label htmlFor="period-start" className="field-label">Période début</label>
               <input
+                id="period-start"
                 type="date"
                 value={periodStart}
                 onChange={(e) => setPeriodStart(e.target.value)}
                 required
-                className="w-full border px-3 py-2 rounded"
+                className="field tabular"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Période fin</label>
+              <label htmlFor="period-end" className="field-label">Période fin</label>
               <input
+                id="period-end"
                 type="date"
                 value={periodEnd}
                 onChange={(e) => setPeriodEnd(e.target.value)}
                 required
-                className="w-full border px-3 py-2 rounded"
+                className="field tabular"
               />
             </div>
           </div>
 
           {checkingReport && (
-            <p className="text-xs text-gray-600">Vérification rapport existant...</p>
+            <p className="mt-3 flex items-center gap-2 text-xs text-ink-3" role="status">
+              <span className="inline-block w-3 h-3 rounded-full border-2 border-amber/30 border-t-amber animate-spin" aria-hidden="true" />
+              Vérification rapport existant...
+            </p>
           )}
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Note (optionnel)</label>
+          <div className="mt-4">
+            <label htmlFor="sales-note" className="field-label">Note (optionnel)</label>
             <input
+              id="sales-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Ex: Semaine calme"
-              className="w-full border px-3 py-2 rounded"
-              disabled={!!existingReport}
+              className="field"
+              disabled={readOnly}
             />
           </div>
+        </Panel>
 
-          <div>
-            <h2 className="font-semibold mb-2">Produits vendus</h2>
-            <p className="text-xs text-gray-600 mb-2">
-              {existingReport ? 'Valeurs du rapport existant (lecture seule)' : 'Saisissez rapidement les quantités vendues'}
-            </p>
-            {stocks.length === 0 && <p className="text-sm text-gray-600">Aucun produit en stock</p>}
-            {stocks.map((s) => (
-              <div key={s.product_id} className="flex items-center gap-3 mb-2">
-                <div className="w-8 h-8 rounded bg-gray-100 overflow-hidden flex-shrink-0">
-                  {s.thumbnail_path ? (
-                    <img src={thumbUrl(s.thumbnail_path)!} alt={s.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-gray-300">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                    </div>
-                  )}
-                </div>
-                <span className="flex-1 text-sm">
-                  {s.sku} - {s.name}
-                  <span className="text-xs text-gray-500 ml-2">(stock: {s.qty_on_hand})</span>
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  max={existingReport ? undefined : s.qty_on_hand}
-                  placeholder="Qté vendue"
-                  value={sales[s.product_id] ?? ''}
-                  onChange={(e) =>
-                    setSales({ ...sales, [s.product_id]: parseInt(e.target.value) || 0 })
-                  }
-                  className="w-24 border px-2 py-1 rounded text-sm"
-                  disabled={!!existingReport}
-                />
-              </div>
-            ))}
-          </div>
-
-          {message && (
-            <div className={`text-sm p-3 rounded ${
-              message.startsWith('✓') ? 'bg-green-50 text-green-700 border border-green-200' :
-              message.startsWith('⚠️') || message.startsWith('ℹ️') ? 'bg-yellow-50 text-yellow-700 border border-yellow-200' :
-              'bg-red-50 text-red-700 border border-red-200'
-            }`}>
-              {message}
+        {/* Products */}
+        <Panel
+          className="animate-rise delay-2 lg:[grid-area:products]"
+          title="Produits vendus"
+          description={readOnly ? 'Valeurs du rapport existant (lecture seule)' : 'Saisissez rapidement les quantités vendues'}
+        >
+          {stocks.length === 0 && (
+            <div className="flex flex-col items-center text-center py-10 gap-3">
+              <span className="inline-flex w-12 h-12 items-center justify-center rounded-full bg-amber/10 text-amber-ink ring-1 ring-amber/30">
+                <Icon name="box" className="w-6 h-6" />
+              </span>
+              <p className="text-sm text-ink-2">Aucun produit en stock</p>
+              <p className="text-sm text-ink-3 max-w-[40ch]">Les produits apparaîtront ici dès qu’une livraison aura été validée par le fournisseur.</p>
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-violet-600 text-white py-2 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-          >
-            {loading ? (
-              <>
-                <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Enregistrement...
-              </>
-            ) : (
-              'Enregistrer les ventes'
+          {stocks.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {stocks.map((s, i) => {
+                const qty = sales[s.product_id] ?? 0
+                const over = !readOnly && qty > s.qty_on_hand
+                const inputId = `qty-${s.product_id}`
+                return (
+                  <li
+                    key={s.product_id}
+                    className={`well flex items-center gap-3 p-2.5 sm:p-3 transition-shadow animate-rise ${
+                      qty > 0 && !over ? 'ring-1 ring-amber/35' : ''
+                    } ${over ? 'ring-1 ring-crit/50' : ''}`}
+                    style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
+                  >
+                    <Thumb path={s.thumbnail_path} name={s.name} />
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor={inputId} className="block truncate text-sm font-medium text-ink">
+                        {s.name}
+                      </label>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                        <span className="text-ink-3 tabular">{s.sku}</span>
+                        <span className="text-ink-2">
+                          Stock <span className="type-numeral text-ink">{fmt(s.qty_on_hand)}</span>
+                        </span>
+                        {!readOnly && qty > 0 && !over && (
+                          <span className="text-amber-ink">Reste {fmt(s.qty_on_hand - qty)}</span>
+                        )}
+                        {over && <span className="font-medium text-crit-ink">Dépasse le stock</span>}
+                      </div>
+                    </div>
+                    <input
+                      id={inputId}
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      max={existingReport ? undefined : s.qty_on_hand}
+                      placeholder="Qté vendue"
+                      value={sales[s.product_id] ?? ''}
+                      onChange={(e) =>
+                        setSales({ ...sales, [s.product_id]: parseInt(e.target.value) || 0 })
+                      }
+                      className="field w-[92px] sm:w-28 shrink-0 text-right type-numeral placeholder:text-xs placeholder:font-normal"
+                      disabled={readOnly}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        {/* Summary + submit: sticky above the tab bar on mobile, sticky in the side column on desktop */}
+        <div className="sticky bottom-[5.75rem] z-20 self-end lg:[grid-area:submit] lg:self-start lg:top-8 lg:bottom-auto">
+          <div className="glass backdrop-blur-xl p-4 sm:p-5 flex flex-col gap-3">
+            {message && (
+              <div className={`alert ${ALERT_CLASS[tone]}`} role={tone === 'crit' ? 'alert' : 'status'}>
+                <Icon name={ALERT_ICON[tone]} className="w-5 h-5 shrink-0 mt-px" />
+                <p className="min-w-0">{message.replace(/^(✓|ℹ️|⚠️)\s*/u, '')}</p>
+              </div>
             )}
-          </button>
-        </form>
-      </div>
+
+            <div className="hidden lg:flex items-baseline justify-between gap-3">
+              <span className="text-sm text-ink-2">Total déclaré</span>
+              <span className="text-sm text-ink-3">
+                <span className="type-numeral text-[22px] text-ink">{fmt(declaredUnits)}</span> unités
+              </span>
+            </div>
+            <div className="hidden lg:block text-xs text-ink-3 -mt-2">
+              {declaredProducts} produit{declaredProducts > 1 ? 's' : ''} sur {stocks.length}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="lg:hidden min-w-0">
+                <div className="type-numeral text-lg text-ink leading-none">{fmt(declaredUnits)}</div>
+                <div className="text-[11px] text-ink-3 mt-1 whitespace-nowrap">unités déclarées</div>
+              </div>
+              <button type="submit" disabled={loading} className="btn btn-primary flex-1 h-12 text-[15px]">
+                {loading ? (
+                  <>
+                    <span className="inline-block w-4 h-4 rounded-full border-2 border-amber-on/30 border-t-amber-on animate-spin" aria-hidden="true" />
+                    Enregistrement...
+                  </>
+                ) : (
+                  <>
+                    <Icon name="check" className="w-4 h-4" />
+                    Enregistrer les ventes
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </>
+  )
+}
+
+type Tone = 'ok' | 'warn' | 'info' | 'crit'
+
+function messageTone(message: string): Tone {
+  if (message.startsWith('✓')) return 'ok'
+  if (message.startsWith('⚠️')) return 'warn'
+  if (message.startsWith('ℹ️')) return 'info'
+  return 'crit'
+}
+
+const ALERT_CLASS: Record<Tone, string> = {
+  ok: 'alert-ok',
+  warn: 'alert-warn',
+  info: 'alert-info',
+  crit: 'alert-crit',
+}
+
+const ALERT_ICON: Record<Tone, IconName> = {
+  ok: 'check',
+  warn: 'alert',
+  info: 'info',
+  crit: 'alert',
+}
+
+function Thumb({ path, name }: { path: string | null; name: string }) {
+  return (
+    <div className="w-10 h-10 shrink-0 rounded-ctrl overflow-hidden bg-metal/15 ring-1 ring-metal/25">
+      {path ? (
+        <img src={thumbUrl(path)!} alt={name} className="w-full h-full object-cover" />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center text-ink-3">
+          <Icon name="image" className="w-4 h-4" />
+        </div>
+      )}
     </div>
   )
 }

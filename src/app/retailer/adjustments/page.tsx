@@ -1,23 +1,15 @@
 'use client'
 
 import { useState, useEffect, useRef, FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
-import AuthGuard from '@/components/AuthGuard'
-import NavRetailer from '@/components/NavRetailer'
 import { supabase } from '@/lib/supabaseClient'
-import { fetchMyProfile, signOut } from '@/lib/auth'
+import { fetchMyProfile } from '@/lib/auth'
 import { thumbUrl } from '@/lib/thumbUrl'
+import PageHeader from '@/components/ui/PageHeader'
+import Panel from '@/components/ui/Panel'
+import Icon from '@/components/ui/Icon'
+import { LoadingState, SkeletonBlock, fmt } from '@/components/ui/charts'
 
-export default function RetailerAdjustmentsPage() {
-  return (
-    <AuthGuard allowedRoles={['retailer']}>
-      <AdjustmentsContent />
-    </AuthGuard>
-  )
-}
-
-function AdjustmentsContent() {
-  const router = useRouter()
+export default function AdjustmentsContent() {
   const [retailerId, setRetailerId] = useState<string | null>(null)
   const [stocks, setStocks] = useState<any[]>([])
   const [productId, setProductId] = useState('')
@@ -28,6 +20,8 @@ function AdjustmentsContent() {
   const [loadingData, setLoadingData] = useState(true)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [history, setHistory] = useState<any[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
 
@@ -163,170 +157,301 @@ function AdjustmentsContent() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    router.push('/login')
+  // Keyboard support for the product popover (display only, same selection logic)
+  function onDropdownKeyDown(e: React.KeyboardEvent) {
+    if (!dropdownOpen) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      setDropdownOpen(false)
+      triggerRef.current?.focus()
+      return
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const options = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    if (options.length === 0) return
+    e.preventDefault()
+    const i = options.indexOf(document.activeElement as HTMLButtonElement)
+    const next = e.key === 'ArrowDown' ? (i + 1) % options.length : (i - 1 + options.length) % options.length
+    options[i === -1 ? 0 : next].focus()
   }
+
+  const header = (
+    <PageHeader
+      title="Ajustements (Casse/Perte)"
+      description="Corrigez votre stock en cas de casse, de perte ou d’écart d’inventaire. Négatif = perte, positif = ajout ; la raison est obligatoire."
+    />
+  )
 
   if (loadingData) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet-500 mb-2"></div>
-          <p className="text-sm text-gray-400">Chargement...</p>
+      <>
+        {header}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+          <SkeletonBlock className="h-[420px] rounded-panel" />
+          <SkeletonBlock className="h-[320px] rounded-panel" />
         </div>
-      </div>
+        <span className="sr-only" role="status">Chargement…</span>
+      </>
     )
   }
 
+  const selected = stocks.find((s) => s.product_id === productId)
+  const after = selected ? selected.qty_on_hand + qtyDelta : null
+  const isOk = message.startsWith('✓')
+  const losses = history.reduce((s, h) => s + (h.qty_delta < 0 ? -h.qty_delta : 0), 0)
+  const additions = history.reduce((s, h) => s + (h.qty_delta > 0 ? h.qty_delta : 0), 0)
+
   return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-lg">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Ajustements (Casse/Perte)</h1>
-          <button
-            onClick={handleLogout}
-            className="text-sm text-violet-400 hover:underline"
-          >
-            Déconnexion
-          </button>
-        </div>
+    <>
+      {header}
 
-        <NavRetailer />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
+        {/* z-20: the product popover must float above the history panel */}
+        <Panel className="z-20 animate-rise delay-1" title="Nouvel ajustement" description="Le stock est recalculé immédiatement.">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <div ref={dropdownRef} className="relative" onKeyDown={onDropdownKeyDown}>
+              <span id="adj-product-label" className="field-label">Produit</span>
+              <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+                aria-haspopup="listbox"
+                aria-expanded={dropdownOpen}
+                aria-labelledby="adj-product-label adj-product-value"
+                className={`field flex items-center gap-3 text-left min-h-[3rem] ${dropdownOpen ? 'border-amber/90' : ''}`}
+              >
+                <span id="adj-product-value" className="flex min-w-0 flex-1 items-center gap-3">
+                  {productId ? (() => {
+                    const sel = stocks.find((s) => s.product_id === productId)
+                    if (!sel) return <span className="text-ink-3">-- Sélectionner --</span>
+                    return (
+                      <>
+                        <Thumb path={sel.thumbnail_path} name={sel.name} size="sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-ink">{sel.name}</span>
+                          <span className="block text-xs text-ink-3 tabular">{sel.sku} · stock {fmt(sel.qty_on_hand)}</span>
+                        </span>
+                      </>
+                    )
+                  })() : <span className="text-ink-3">-- Sélectionner --</span>}
+                </span>
+                <Icon
+                  name="chevronDown"
+                  className={`w-4 h-4 shrink-0 text-amber-ink transition-transform duration-300 ${dropdownOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {dropdownOpen && (
+                <div
+                  ref={listRef}
+                  className="absolute z-10 left-0 right-0 mt-2 glass backdrop-blur-xl rounded-card max-h-72 overflow-y-auto p-1.5 animate-dialog-in"
+                >
+                  {stocks.length === 0 && <p className="px-3 py-4 text-sm text-ink-3">Aucun produit en stock</p>}
+                  {stocks.map((s) => {
+                    const active = productId === s.product_id
+                    return (
+                      <button
+                        key={s.product_id}
+                        type="button"
+                        onClick={() => { setProductId(s.product_id); setDropdownOpen(false) }}
+                        aria-pressed={active}
+                        className={`w-full min-h-[3rem] text-left px-2.5 py-2 rounded-ctrl flex items-center gap-3 transition-colors focus-visible:outline-offset-0 ${
+                          active ? 'bg-amber/10 ring-1 ring-inset ring-amber/30' : 'hover:bg-metal/10'
+                        }`}
+                      >
+                        <Thumb path={s.thumbnail_path} name={s.name} size="sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-ink">{s.name}</span>
+                          <span className="block text-xs text-ink-3 tabular">{s.sku}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block type-numeral text-sm text-ink">{fmt(s.qty_on_hand)}</span>
+                          <span className="block text-[11px] text-ink-3">en stock</span>
+                        </span>
+                        {active && <Icon name="check" className="w-4 h-4 shrink-0 text-amber-ink" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div ref={dropdownRef} className="relative">
-            <label className="block text-sm font-medium mb-1">Produit</label>
-            <button
-              type="button"
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="w-full border px-3 py-2 rounded text-left flex items-center gap-2 bg-white"
-            >
-              {productId ? (() => {
-                const sel = stocks.find((s) => s.product_id === productId)
-                if (!sel) return '-- Sélectionner --'
-                return (
-                  <>
-                    <div className="w-6 h-6 rounded bg-gray-100 overflow-hidden flex-shrink-0">
-                      {sel.thumbnail_path ? (
-                        <img src={thumbUrl(sel.thumbnail_path)!} alt={sel.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-300">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-sm">{sel.sku} - {sel.name} (stock: {sel.qty_on_hand})</span>
-                  </>
-                )
-              })() : <span className="text-gray-400">-- Sélectionner --</span>}
-            </button>
-            {dropdownOpen && (
-              <div className="absolute z-10 w-full mt-1 bg-white border rounded shadow-lg max-h-60 overflow-y-auto">
-                {stocks.map((s) => (
-                  <button
-                    key={s.product_id}
-                    type="button"
-                    onClick={() => { setProductId(s.product_id); setDropdownOpen(false) }}
-                    className={`w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-violet-50 ${productId === s.product_id ? 'bg-violet-100' : ''}`}
-                  >
-                    <div className="w-7 h-7 rounded bg-gray-100 overflow-hidden flex-shrink-0">
-                      {s.thumbnail_path ? (
-                        <img src={thumbUrl(s.thumbnail_path)!} alt={s.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-300">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-sm">{s.sku} - {s.name} (stock: {s.qty_on_hand})</span>
-                  </button>
-                ))}
+            <div>
+              <label htmlFor="adj-qty" className="field-label">
+                Ajustement (positif = ajout, négatif = perte)
+              </label>
+              <div className="flex items-stretch gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQtyDelta(qtyDelta - 1)}
+                  className="btn btn-secondary w-12 h-12 px-0 shrink-0 text-lg"
+                  aria-label="Retirer une unité"
+                >
+                  −
+                </button>
+                <input
+                  id="adj-qty"
+                  type="number"
+                  value={qtyDelta || ''}
+                  onChange={(e) => setQtyDelta(parseInt(e.target.value) || 0)}
+                  required
+                  placeholder="Ex: -2 pour casse de 2 unités"
+                  className="field h-12 flex-1 min-w-0 text-center type-numeral text-lg placeholder:text-sm placeholder:font-normal"
+                />
+                <button
+                  type="button"
+                  onClick={() => setQtyDelta(qtyDelta + 1)}
+                  className="btn btn-secondary w-12 h-12 px-0 shrink-0 text-lg"
+                  aria-label="Ajouter une unité"
+                >
+                  +
+                </button>
+              </div>
+              {selected && qtyDelta !== 0 && after !== null && (
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-3" aria-live="polite">
+                  <span className={`chip ${qtyDelta < 0 ? 'chip-crit' : 'chip-ok'}`}>{qtyDelta < 0 ? 'Perte' : 'Ajout'}</span>
+                  {after < 0 ? (
+                    <span className="font-medium text-crit-ink">Le stock deviendrait négatif ({fmt(after)})</span>
+                  ) : (
+                    <span>
+                      Stock après ajustement : <span className="type-numeral text-ink">{fmt(after)}</span>
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="adj-reason" className="field-label">Raison</label>
+              <input
+                id="adj-reason"
+                type="text"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                required
+                placeholder="Ex: Casse lors du transport"
+                className="field"
+              />
+            </div>
+
+            {message && (
+              <div className={`alert ${isOk ? 'alert-ok' : 'alert-crit'}`} role={isOk ? 'status' : 'alert'}>
+                <Icon name={isOk ? 'check' : 'alert'} className="w-5 h-5 shrink-0 mt-px" />
+                <p className="min-w-0">{message.replace(/^✓\s*/, '')}</p>
               </div>
             )}
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">
-              Ajustement (positif = ajout, négatif = perte)
-            </label>
-            <input
-              type="number"
-              value={qtyDelta || ''}
-              onChange={(e) => setQtyDelta(parseInt(e.target.value) || 0)}
-              required
-              placeholder="Ex: -2 pour casse de 2 unités"
-              className="w-full border px-3 py-2 rounded"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">Raison</label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              required
-              placeholder="Ex: Casse lors du transport"
-              className="w-full border px-3 py-2 rounded"
-            />
-          </div>
-
-          {message && (
-            <p className={`text-sm ${message.startsWith('✓') ? 'text-green-600' : 'text-red-600'}`}>
-              {message}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-violet-600 text-white py-2 rounded-lg hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-          >
-            {loading ? (
-              <>
-                <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Enregistrement...
-              </>
-            ) : (
-              'Enregistrer l\'ajustement'
-            )}
-          </button>
-        </form>
+            <button type="submit" disabled={loading} className="btn btn-primary w-full h-12 text-[15px]">
+              {loading ? (
+                <>
+                  <span className="inline-block w-4 h-4 rounded-full border-2 border-amber-on/30 border-t-amber-on animate-spin" aria-hidden="true" />
+                  Enregistrement...
+                </>
+              ) : (
+                <>
+                  <Icon name="check" className="w-4 h-4" />
+                  Enregistrer l&apos;ajustement
+                </>
+              )}
+            </button>
+          </form>
+        </Panel>
 
         {/* Historique ajustements */}
-        <div className="mt-8 pt-6 border-t">
-          <h2 className="font-semibold text-lg mb-3">Historique des ajustements</h2>
-          {historyLoading && <p className="text-sm text-gray-400">Chargement...</p>}
+        <Panel
+          className="animate-rise delay-2"
+          title="Historique des ajustements"
+          description="Vos 20 derniers ajustements."
+          actions={
+            history.length > 0 ? (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="chip chip-crit">−{fmt(losses)} perdues</span>
+                <span className="chip chip-ok">+{fmt(additions)} ajoutées</span>
+              </div>
+            ) : undefined
+          }
+        >
+          {historyLoading && <LoadingState rows={4} />}
           {!historyLoading && history.length === 0 && (
-            <p className="text-sm text-gray-600">Aucun ajustement enregistré</p>
+            <div className="flex flex-col items-center text-center py-10 gap-3">
+              <span className="inline-flex w-12 h-12 items-center justify-center rounded-full bg-amber/10 text-amber-ink ring-1 ring-amber/30">
+                <Icon name="adjust" className="w-6 h-6" />
+              </span>
+              <p className="text-sm text-ink-2">Aucun ajustement enregistré</p>
+            </div>
           )}
           {!historyLoading && history.length > 0 && (
-            <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr className="bg-bd-card text-white">
-                  <th className="border p-2 text-left">Date</th>
-                  <th className="border p-2 text-left">Produit</th>
-                  <th className="border p-2 text-right">Delta</th>
-                  <th className="border p-2 text-left">Raison</th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              {/* Mobile: cards */}
+              <ul className="sm:hidden flex flex-col gap-2">
                 {history.map((h) => (
-                  <tr key={h.id}>
-                    <td className="border p-2">{new Date(h.created_at).toLocaleString('fr-FR')}</td>
-                    <td className="border p-2">{h.sku} - {h.productName}</td>
-                    <td className={`border p-2 text-right font-semibold ${h.qty_delta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {h.qty_delta >= 0 ? '+' : ''}{h.qty_delta}
-                    </td>
-                    <td className="border p-2 text-xs text-gray-600">{h.note || '-'}</td>
-                  </tr>
+                  <li key={h.id} className="well flex items-start gap-3 p-3">
+                    <Delta value={h.qty_delta} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-ink">{h.productName}</div>
+                      <div className="text-xs text-ink-3 tabular">{h.sku} · {new Date(h.created_at).toLocaleString('fr-FR')}</div>
+                      <div className="mt-1 text-xs text-ink-2 break-words">{h.note || '-'}</div>
+                    </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+
+              {/* Tablet & desktop: table */}
+              <div className="hidden sm:block table-shell">
+                <table className="table-pro">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Produit</th>
+                      <th className="text-right">Delta</th>
+                      <th>Raison</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.map((h) => (
+                      <tr key={h.id}>
+                        <td className="whitespace-nowrap tabular text-ink-3">{new Date(h.created_at).toLocaleString('fr-FR')}</td>
+                        <td>
+                          <span className="block text-ink font-medium">{h.productName}</span>
+                          <span className="block text-xs text-ink-3 tabular">{h.sku}</span>
+                        </td>
+                        <td className="text-right"><Delta value={h.qty_delta} /></td>
+                        <td className="text-xs">{h.note || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-        </div>
+        </Panel>
       </div>
-    </div>
+    </>
+  )
+}
+
+function Delta({ value }: { value: number }) {
+  const positive = value >= 0
+  return (
+    <span className={`inline-flex flex-col items-end shrink-0 ${positive ? 'text-ok-ink' : 'text-crit-ink'}`}>
+      <span className="type-numeral text-base leading-none">
+        {positive ? '+' : ''}{value}
+      </span>
+      <span className="mt-1 text-[11px] font-medium">{positive ? 'Ajout' : 'Perte'}</span>
+    </span>
+  )
+}
+
+function Thumb({ path, name, size = 'md' }: { path: string | null; name: string; size?: 'sm' | 'md' }) {
+  const box = size === 'sm' ? 'w-8 h-8' : 'w-10 h-10'
+  return (
+    <span className={`${box} shrink-0 rounded-ctrl overflow-hidden bg-metal/15 ring-1 ring-metal/25 inline-flex`}>
+      {path ? (
+        <img src={thumbUrl(path)!} alt={name} className="w-full h-full object-cover" />
+      ) : (
+        <span className="w-full h-full flex items-center justify-center text-ink-3">
+          <Icon name="image" className="w-4 h-4" />
+        </span>
+      )}
+    </span>
   )
 }
