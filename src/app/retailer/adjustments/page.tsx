@@ -396,7 +396,7 @@ export default function AdjustmentsContent() {
               </ul>
 
               {/* Tablet & desktop: table */}
-              <div className="hidden sm:block table-shell">
+              <div className="hidden sm:block table-shell overflow-x-auto">
                 <table className="table-pro">
                   <thead>
                     <tr>

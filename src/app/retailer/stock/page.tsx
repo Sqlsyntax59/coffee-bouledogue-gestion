@@ -19,6 +19,9 @@ export default function RetailerStockPage() {
   const [stocks, setStocks] = useState<StockRow[]>([])
   const [loadingData, setLoadingData] = useState(true)
   const [stockValue, setStockValue] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
+  const [showLowOnly, setShowLowOnly] = useState(false)
+  const [sortBy, setSortBy] = useState<'name' | 'qty'>('name')
 
   useEffect(() => {
     async function init() {
@@ -70,6 +73,21 @@ export default function RetailerStockPage() {
   const low = stocks.filter((s) => s.qty_on_hand > 0 && s.qty_on_hand <= LOW_STOCK).length
   const max = Math.max(1, ...stocks.map((s) => s.qty_on_hand))
 
+  const filteredStocks = stocks
+    .filter((s) => {
+      if (search.trim()) {
+        const q = search.trim().toLowerCase()
+        if (!s.name.toLowerCase().includes(q) && !s.sku.toLowerCase().includes(q)) return false
+      }
+      if (showLowOnly && !(s.qty_on_hand > 0 && s.qty_on_hand <= LOW_STOCK)) return false
+      return true
+    })
+    .sort((a, b) =>
+      sortBy === 'qty'
+        ? a.qty_on_hand - b.qty_on_hand
+        : a.name.localeCompare(b.name, 'fr'),
+    )
+
   return (
     <>
       <PageHeader
@@ -117,6 +135,43 @@ export default function RetailerStockPage() {
         )}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <input
+          type="search"
+          placeholder="Rechercher nom ou SKU…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="field flex-1 min-w-[180px]"
+        />
+        <button
+          type="button"
+          onClick={() => setShowLowOnly((v) => !v)}
+          className={`btn ${showLowOnly ? 'chip chip-crit' : 'btn-secondary'}`}
+        >
+          Stock bas
+        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-ink-3">Trier&nbsp;:</span>
+          <button
+            type="button"
+            onClick={() => setSortBy('name')}
+            className={`btn ${sortBy === 'name' ? 'chip' : 'btn-secondary'}`}
+          >
+            Nom
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortBy('qty')}
+            className={`btn ${sortBy === 'qty' ? 'chip' : 'btn-secondary'}`}
+          >
+            Qté
+          </button>
+        </div>
+        <span className="text-xs text-ink-3 ml-auto">
+          {filteredStocks.length} résultat{filteredStocks.length !== 1 ? 's' : ''}
+        </span>
+      </div>
+
       <Panel className="animate-rise delay-2" title="Stock par produit (source: ledger)">
         {loadingData && <LoadingState rows={6} />}
         {!loadingData && stocks.length === 0 && (
@@ -133,7 +188,7 @@ export default function RetailerStockPage() {
           <>
             {/* Mobile: cards */}
             <ul className="sm:hidden flex flex-col gap-2">
-              {stocks.map((s, i) => (
+              {filteredStocks.map((s, i) => (
                 <li key={s.product_id} className="well flex items-center gap-3 p-3 animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
                   <Thumb path={s.thumbnail_path} name={s.name} />
                   <div className="min-w-0 flex-1">
@@ -159,7 +214,7 @@ export default function RetailerStockPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {stocks.map((s) => (
+                  {filteredStocks.map((s) => (
                     <tr key={s.product_id}>
                       <td><Thumb path={s.thumbnail_path} name={s.name} /></td>
                       <td className="text-ink-3 tabular whitespace-nowrap">{s.sku}</td>

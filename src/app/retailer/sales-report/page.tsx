@@ -4,6 +4,7 @@ import { useState, useEffect, FormEvent } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile } from '@/lib/auth'
 import { thumbUrl } from '@/lib/thumbUrl'
+import Modal from '@/components/Modal'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
 import Icon, { type IconName } from '@/components/ui/Icon'
@@ -21,6 +22,7 @@ export default function SalesReportContent() {
   const [loadingData, setLoadingData] = useState(true)
   const [existingReport, setExistingReport] = useState<any>(null)
   const [checkingReport, setCheckingReport] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
 
   useEffect(() => {
     async function init() {
@@ -209,16 +211,12 @@ export default function SalesReportContent() {
     }
   }
 
-  async function handleDeleteExisting() {
+  function handleDeleteExisting() {
     if (!existingReport) return
+    setShowDeleteModal(true)
+  }
 
-    const confirm = window.confirm(
-      'Voulez-vous vraiment supprimer ce rapport de ventes ?\n\n' +
-      'ATTENTION: Cela annulera les mouvements de stock correspondants et le stock sera recalculé.'
-    )
-
-    if (!confirm) return
-
+  async function confirmDelete() {
     setLoading(true)
     setMessage('')
 
@@ -454,6 +452,36 @@ export default function SalesReportContent() {
           </div>
         </div>
       </form>
+
+      <Modal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        title="Supprimer le rapport de ventes"
+      >
+        <p className="text-sm text-ink">Voulez-vous vraiment supprimer ce rapport de ventes ?</p>
+        <p className="text-sm text-ink-2 mt-2">
+          <strong>ATTENTION :</strong> Cela annulera les mouvements de stock correspondants et le stock sera recalculé.
+        </p>
+        <div className="flex gap-3 justify-end mt-6">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowDeleteModal(false)}
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={async () => {
+              setShowDeleteModal(false)
+              await confirmDelete()
+            }}
+          >
+            Supprimer
+          </button>
+        </div>
+      </Modal>
     </>
   )
 }
