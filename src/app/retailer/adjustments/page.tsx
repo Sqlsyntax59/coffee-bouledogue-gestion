@@ -27,9 +27,10 @@ export default function AdjustmentsContent() {
   const listRef = useRef<HTMLDivElement>(null)
   const [history, setHistory] = useState<any[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
+  const [requests, setRequests] = useState<any[]>([])
 
   const { isOnline, pendingCount, syncing, refreshCount } = useOfflineSync(() => {
-    if (retailerId) { loadStock(retailerId); loadHistory(retailerId) }
+    if (retailerId) { loadStock(retailerId); loadHistory(retailerId); loadRequests(retailerId) }
   })
 
   // Close dropdown on click outside
@@ -51,6 +52,7 @@ export default function AdjustmentsContent() {
           setRetailerId(profile.retailer_id)
           await loadStock(profile.retailer_id)
           await loadHistory(profile.retailer_id)
+          await loadRequests(profile.retailer_id)
         }
       } catch (err) {
         console.error(err)
@@ -123,6 +125,15 @@ export default function AdjustmentsContent() {
     }
   }
 
+  async function loadRequests(_rid: string) {
+    try {
+      const { data } = await supabase.rpc('my_adjustment_requests')
+      setRequests(data || [])
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setMessage('')
@@ -161,14 +172,19 @@ export default function AdjustmentsContent() {
 
       if (error) throw error
 
-      setMessage('✓ Ajustement enregistré avec succès')
+      if (qtyDelta > 0) {
+        setMessage('En attente de validation fournisseur — votre demande a été transmise.')
+      } else {
+        setMessage('✓ Ajustement enregistré avec succès')
+      }
       setTimeout(() => setMessage(''), 3000)
       setProductId('')
       setQtyDelta(0)
       setReason('')
-      // Reload stock + history
+      // Reload stock + history + requests
       await loadStock(retailerId)
       await loadHistory(retailerId)
+      await loadRequests(retailerId)
     } catch (err: any) {
       console.error(err)
       if (err.message?.includes('negative stock')) {
@@ -178,6 +194,17 @@ export default function AdjustmentsContent() {
       }
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleCancelRequest(requestId: string) {
+    if (!retailerId) return
+    try {
+      const { error } = await supabase.rpc('cancel_adjustment_request', { p_request_id: requestId })
+      if (error) throw error
+      await loadRequests(retailerId)
+    } catch (err) {
+      console.error(err)
     }
   }
 
@@ -222,8 +249,14 @@ export default function AdjustmentsContent() {
   const selected = stocks.find((s) => s.product_id === productId)
   const after = selected ? selected.qty_on_hand + qtyDelta : null
   const isOk = message.startsWith('✓')
+  const isInfo = message.startsWith('En attente') || message.startsWith('ℹ️')
+  const alertClass = isOk ? 'alert-ok' : isInfo ? 'alert-info' : 'alert-crit'
+  const alertRole = isOk || isInfo ? 'status' : 'alert'
+  const alertIcon = isOk ? 'check' : isInfo ? 'info' : 'alert'
   const losses = history.reduce((s, h) => s + (h.qty_delta < 0 ? -h.qty_delta : 0), 0)
   const additions = history.reduce((s, h) => s + (h.qty_delta > 0 ? h.qty_delta : 0), 0)
+
+  const pendingRequests = requests.filter((r) => r.status === 'PENDING')
 
   return (
     <>
@@ -231,8 +264,10 @@ export default function AdjustmentsContent() {
       <OfflineBanner isOnline={isOnline} pendingCount={pendingCount} syncing={syncing} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
-        {/* z-20: the product popover must float above the history panel */}
-        <Panel className="z-20 animate-rise delay-1" title="Nouvel ajustement" description="Le stock est recalculé immédiatement.">
+        {/* Left column: form + pending requests */}
+        <div className="flex flex-col gap-4">
+          {/* z-20: the product popover must float above the history panel */}
+          <Panel className="z-20 animate-rise delay-1" title="Nouvel ajustement" description="Perte/casse : applique immédiatement. Ajout de stock : soumis au fournisseur pour validation.">
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <div ref={dropdownRef} className="relative" onKeyDown={onDropdownKeyDown}>
               <span id="adj-product-label" className="field-label">Produit</span>
@@ -358,12 +393,12 @@ export default function AdjustmentsContent() {
               />
             </div>
 
-            {message && (
-              <div className={`alert ${isOk ? 'alert-ok' : 'alert-crit'}`} role={isOk ? 'status' : 'alert'}>
-                <Icon name={isOk ? 'check' : 'alert'} className="w-5 h-5 shrink-0 mt-px" />
-                <p className="min-w-0">{message.replace(/^✓\s*/, '')}</p>
-              </div>
-            )}
+              {message && (
+                <div className={`alert ${alertClass}`} role={alertRole}>
+                  <Icon name={alertIcon} className="w-5 h-5 shrink-0 mt-px" />
+                  <p className="min-w-0">{message.replace(/^✓\s*/, '')}</p>
+                </div>
+              )}
 
             <button type="submit" disabled={loading} className="btn btn-primary w-full h-12 text-[15px]">
               {loading ? (
@@ -379,11 +414,52 @@ export default function AdjustmentsContent() {
               )}
             </button>
           </form>
-        </Panel>
+          </Panel>
+
+          {/* Demandes en cours (PENDING uniquement) */}
+          {pendingRequests.length > 0 && (
+            <Panel
+              className="animate-rise delay-2"
+              title="Demandes en cours"
+              description="Ajouts de stock en attente de validation fournisseur."
+            >
+              <ul className="flex flex-col gap-2">
+                {pendingRequests.map((req) => {
+                  const product = stocks.find((s) => s.product_id === req.product_id)
+                  const productName = product?.name || req.product_id
+                  return (
+                    <li key={req.id} className="well flex items-start gap-3 p-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="truncate text-sm font-medium text-ink">{productName}</span>
+                          <span className="chip chip-ok shrink-0">+{fmt(req.qty_delta)}</span>
+                          <span className="chip chip-warn shrink-0">En attente</span>
+                        </div>
+                        <div className="mt-0.5 text-xs text-ink-3">
+                          {new Date(req.requested_at).toLocaleString('fr-FR')}
+                        </div>
+                        {req.reason && (
+                          <div className="mt-1 text-xs text-ink-2 break-words">{req.reason}</div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCancelRequest(req.id)}
+                        className="btn btn-danger btn-sm shrink-0"
+                      >
+                        Annuler
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Panel>
+          )}
+        </div>
 
         {/* Historique ajustements */}
         <Panel
-          className="animate-rise delay-2"
+          className="animate-rise delay-3"
           title="Historique des ajustements"
           description="Vos 20 derniers ajustements."
           actions={

@@ -11,6 +11,7 @@ export const NAV: Record<ShellRole, NavItem[]> = {
     { href: '/supplier/products', label: 'Produits', icon: 'box', hint: 'Catalogue et vignettes' },
     { href: '/supplier/consignments', label: 'Livraisons', icon: 'truck', hint: 'Créer, poster, annuler' },
     { href: '/supplier/stocks', label: 'Stocks', icon: 'layers', hint: 'Stock par dépôt' },
+    { href: '/supplier/adjustments', label: 'Ajustements', icon: 'adjust', hint: 'Valider les demandes des dépôts' },
     { href: '/supplier/export', label: 'Export', icon: 'download', hint: 'Bilan CSV par période' },
   ],
   retailer: [
