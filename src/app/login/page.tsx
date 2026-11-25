@@ -72,30 +72,24 @@ function LoginForm() {
     e.preventDefault()
     setError('')
     setLoading(true)
+    // Voix "Bienvenue au Coffee Bouledogue !" : lancée en muet pendant le clic
+    // (sinon iOS/Safari bloque la lecture après l'await), puis démutée si la connexion réussit.
+    let welcome: HTMLAudioElement | null = null
+    try {
+      welcome = new Audio('/sounds/bienvenue.mp3')
+      welcome.muted = true
+      welcome.play().catch(() => { /* audio bloqué : silencieux */ })
+    } catch { welcome = null }
     try {
       await signIn(email, password)
-      // Son de succès via Web Audio API
-      try {
-        const ctx = new AudioContext()
-        const notes = [523.25, 659.25, 783.99] // Do Mi Sol
-        notes.forEach((freq, i) => {
-          const osc = ctx.createOscillator()
-          const gain = ctx.createGain()
-          osc.connect(gain)
-          gain.connect(ctx.destination)
-          osc.type = 'sine'
-          osc.frequency.value = freq
-          const t = ctx.currentTime + i * 0.12
-          gain.gain.setValueAtTime(0, t)
-          gain.gain.linearRampToValueAtTime(0.18, t + 0.02)
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22)
-          osc.start(t)
-          osc.stop(t + 0.22)
-        })
-      } catch { /* silencieux si audio bloqué */ }
+      if (welcome) {
+        welcome.currentTime = 0
+        welcome.muted = false
+      }
       await new Promise(resolve => setTimeout(resolve, 400))
       router.push('/')
     } catch (err: any) {
+      welcome?.pause()
       const msg = err.message || 'Échec de la connexion'
       if (msg.includes('Invalid login credentials')) {
         setError('Email ou mot de passe incorrect')
