@@ -3,6 +3,9 @@
 import { useState, useEffect, useRef, FormEvent } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile } from '@/lib/auth'
+import { enqueue } from '@/lib/offlineQueue'
+import { useOfflineSync } from '@/hooks/useOfflineSync'
+import OfflineBanner from '@/components/OfflineBanner'
 import { thumbUrl } from '@/lib/thumbUrl'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
@@ -24,6 +27,10 @@ export default function AdjustmentsContent() {
   const listRef = useRef<HTMLDivElement>(null)
   const [history, setHistory] = useState<any[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
+
+  const { isOnline, pendingCount, syncing, refreshCount } = useOfflineSync(() => {
+    if (retailerId) { loadStock(retailerId); loadHistory(retailerId) }
+  })
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -128,6 +135,23 @@ export default function AdjustmentsContent() {
     }
 
     try {
+      // Si offline : enqueue localement
+      if (!navigator.onLine) {
+        await enqueue({
+          type: 'adjustment',
+          payload: {
+            p_retailer_id: retailerId,
+            p_product_id: productId,
+            p_qty_delta: qtyDelta,
+            p_reason: reason,
+          },
+        })
+        setMessage('ℹ️ Pas de connexion — ajustement sauvegardé localement')
+        setLoading(false)
+        await refreshCount()
+        return
+      }
+
       const { error } = await supabase.rpc('create_adjustment', {
         p_retailer_id: retailerId,
         p_product_id: productId,
@@ -204,6 +228,7 @@ export default function AdjustmentsContent() {
   return (
     <>
       {header}
+      <OfflineBanner isOnline={isOnline} pendingCount={pendingCount} syncing={syncing} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
         {/* z-20: the product popover must float above the history panel */}

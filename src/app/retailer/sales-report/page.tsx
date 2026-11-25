@@ -4,6 +4,9 @@ import { useState, useEffect, FormEvent } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { fetchMyProfile } from '@/lib/auth'
 import { thumbUrl } from '@/lib/thumbUrl'
+import { enqueue } from '@/lib/offlineQueue'
+import { useOfflineSync } from '@/hooks/useOfflineSync'
+import OfflineBanner from '@/components/OfflineBanner'
 import Modal from '@/components/Modal'
 import PageHeader from '@/components/ui/PageHeader'
 import Panel from '@/components/ui/Panel'
@@ -23,6 +26,10 @@ export default function SalesReportContent() {
   const [existingReport, setExistingReport] = useState<any>(null)
   const [checkingReport, setCheckingReport] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+
+  const { isOnline, pendingCount, syncing, refreshCount } = useOfflineSync(() => {
+    if (retailerId) { loadStock(retailerId); checkExistingReport(true) }
+  })
 
   useEffect(() => {
     async function init() {
@@ -164,6 +171,24 @@ export default function SalesReportContent() {
         return
       }
 
+      // Si offline : enqueue localement et on s'arrête là
+      if (!navigator.onLine) {
+        await enqueue({
+          type: 'sales_report',
+          payload: {
+            p_retailer_id: retailerId,
+            p_period_start: periodStart,
+            p_period_end: periodEnd,
+            p_note: note || null,
+            p_items: items,
+          },
+        })
+        setMessage('ℹ️ Pas de connexion — déclaration sauvegardée localement')
+        setLoading(false)
+        await refreshCount()
+        return
+      }
+
       // Call RPC
       const { data, error } = await supabase.rpc('create_sales_report', {
         p_retailer_id: retailerId,
@@ -275,6 +300,7 @@ export default function SalesReportContent() {
   return (
     <>
       {header}
+      <OfflineBanner isOnline={isOnline} pendingCount={pendingCount} syncing={syncing} />
 
       {existingReport && (
         <div className="alert alert-warn mb-6" role="status">
