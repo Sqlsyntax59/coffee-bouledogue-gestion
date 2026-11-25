@@ -295,7 +295,11 @@ GRANT EXECUTE ON FUNCTION public.cancel_adjustment_request(UUID) TO authenticate
 
 -- ============================================================================
 -- 6) RPC: create_adjustment → redirected to request_adjustment (compatibility)
+--    Existing signature returns UUID — we keep that to avoid type-change error.
 -- ============================================================================
+
+-- Drop old version first (return type differs from request_adjustment's UUID)
+DROP FUNCTION IF EXISTS public.create_adjustment(UUID, UUID, INTEGER, TEXT);
 
 CREATE OR REPLACE FUNCTION public.create_adjustment(
   p_retailer_id UUID,
@@ -303,14 +307,14 @@ CREATE OR REPLACE FUNCTION public.create_adjustment(
   p_qty_delta   INTEGER,
   p_reason      TEXT
 )
-RETURNS VOID
+RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
 VOLATILE
 SET search_path = public
 AS $$
 BEGIN
-  PERFORM public.request_adjustment(p_retailer_id, p_product_id, p_qty_delta, p_reason);
+  RETURN public.request_adjustment(p_retailer_id, p_product_id, p_qty_delta, p_reason);
 END;
 $$;
 
