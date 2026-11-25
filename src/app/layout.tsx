@@ -1,6 +1,7 @@
 import './globals.css'
 import { Archivo } from 'next/font/google'
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
+import InstallPrompt from '@/components/InstallPrompt'
 import PointerLight from '@/components/ui/PointerLight'
 import type { Metadata, Viewport } from 'next'
 
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <PointerLight />
         <ServiceWorkerRegister />
+        <InstallPrompt />
       </body>
     </html>
   )
