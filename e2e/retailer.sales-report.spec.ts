@@ -26,8 +26,9 @@ test.describe('Retailer - Sales Report', () => {
     // If an existing report is found, delete it first
     const deleteButton = page.getByRole('button', { name: 'Supprimer' })
     if (await deleteButton.isVisible({ timeout: 1000 }).catch(() => false)) {
-      page.on('dialog', (dialog) => dialog.accept())
       await deleteButton.click()
+      // Confirmation happens in the app's modal (not a native dialog)
+      await page.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
       await expect(page.getByText('Rapport supprimé')).toBeVisible({ timeout: 10_000 })
       await page.waitForTimeout(2000)
     }
@@ -48,10 +49,14 @@ test.describe('Retailer - Sales Report', () => {
     // Cleanup: delete the report we just created
     await page.waitForTimeout(2000)
     const cleanupDelete = page.getByRole('button', { name: 'Supprimer' })
+    // BIZ-03: a report already settled by a restock (e.g. the supplier spec posting a
+    // delivery in parallel) cannot be deleted. The refusal is the expected outcome then.
     if (await cleanupDelete.isVisible({ timeout: 2000 }).catch(() => false)) {
-      page.on('dialog', (dialog) => dialog.accept())
       await cleanupDelete.click()
-      await expect(page.getByText('Rapport supprimé')).toBeVisible({ timeout: 10_000 })
+      await page.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
+      await expect(
+        page.getByText(/Rapport supprimé|déjà été réglé lors d.un réassort/)
+      ).toBeVisible({ timeout: 10_000 })
     }
   })
 })
