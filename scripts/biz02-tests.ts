@@ -19,8 +19,9 @@ dotenv.config({ path: '.env.local' })
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 
-if (process.env.BIZ02_IMPLEMENTED !== '1') {
-  console.log('BIZ-02 tests: SPEC ONLY (feature not implemented). Set BIZ02_IMPLEMENTED=1 to run. Skipped.')
+// Implemented in 0026 and corrected in 0027: part of verify:local. BIZ02_IMPLEMENTED=0 skips them.
+if (process.env.BIZ02_IMPLEMENTED === '0') {
+  console.log('BIZ-02 tests skipped (BIZ02_IMPLEMENTED=0).')
   process.exit(0)
 }
 
@@ -115,6 +116,12 @@ async function run() {
   check('T9 retailer cannot adjust another retailer', !!(await req(b, rA!.id, 1)).error)
   check('T10 anon cannot call the RPCs', !!(await req(anon, rA!.id, 1)).error)
   check('T11 retailer cannot insert into stock_movements directly', !!(await a.from('stock_movements').insert({ retailer_id: rA!.id, product_id: p!.id, qty_delta: 99, movement_type: 'ADJUSTMENT', source_table: 'x', source_id: '00000000-0000-0000-0000-000000000000' })).error)
+  // T17 (0027, D2): the supplier cannot write or delete the ledger directly either
+  const supIns = await sup.from('stock_movements').insert({ retailer_id: rA!.id, product_id: p!.id, qty_delta: 99, movement_type: 'ADJUSTMENT', source_table: 'x', source_id: '00000000-0000-0000-0000-000000000000' })
+  check('T17 supplier cannot insert into stock_movements directly', !!supIns.error, '(insert allowed: SEC-04)')
+  const { data: someMove } = await svc.from('stock_movements').select('id').eq('retailer_id', rA!.id).limit(1).maybeSingle()
+  const supDel = await sup.from('stock_movements').delete().eq('id', someMove!.id).select('id')
+  check('T17 supplier cannot delete a ledger row directly', !supDel.error && (supDel.data ?? []).length === 0, '(delete allowed: SEC-04)')
   check('T11 retailer cannot insert into stock_adjustment_requests directly', !!(await a.from('stock_adjustment_requests').insert({ retailer_id: rA!.id, product_id: p!.id, qty_delta: 1, reason: 'x', status: 'APPROVED' })).error)
   check('T15 zero quantity refused', !!(await req(a, rA!.id, 0)).error)
   check('T15 empty reason refused', !!(await req(a, rA!.id, 1, '   ')).error)

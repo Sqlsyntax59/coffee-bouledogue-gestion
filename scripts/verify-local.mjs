@@ -89,6 +89,7 @@ function stopServer() {
   step('concurrency tests', 'npx ts-node scripts/concurrency-tests.ts', { summarize: lastMatch(/DONE: [^\n]*/g) })
   step('ledger / RPC regression tests', 'npx ts-node scripts/ledger-tests.ts', { summarize: lastMatch(/DONE: [^\n]*/g) })
   step('pricing / settlement tests (BIZ-03)', 'npx ts-node scripts/pricing-tests.ts', { summarize: lastMatch(/DONE: [^\n]*/g) })
+  step('adjustment approval tests (BIZ-02)', 'npx ts-node scripts/biz02-tests.ts', { summarize: lastMatch(/DONE: [^\n]*/g) })
 
   // Production server (next start) with the cron test environment. Port 3000 must be free,
   // otherwise the tests would silently run against another (possibly stale) server.
