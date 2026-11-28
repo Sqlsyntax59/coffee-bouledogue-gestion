@@ -45,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr" data-theme="dark" className={archivo.variable} suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://mxurtekutgnagwlmrgqv.supabase.co" />
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
       <body>

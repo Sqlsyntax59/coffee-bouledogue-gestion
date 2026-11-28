@@ -48,14 +48,41 @@ export default function SupplierPage() {
   async function loadDashboard() {
     setLoading(true)
     try {
-      const { data, error } = await supabase.from('retailers').select('id, name').order('name')
+      const now = new Date()
+      const firstDayPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const firstDayCurrent = new Date(now.getFullYear(), now.getMonth(), 1)
+      const first = weekStart(new Date(Date.now() - (MAX_WEEKS - 1) * 7 * dayMs))
+
+      // All 6 independent queries fired in parallel
+      const [
+        { data, error },
+        { data: stockData },
+        { data: lastReports },
+        { data: reports },
+        { data: sales },
+        { count },
+      ] = await Promise.all([
+        supabase.from('retailers').select('id, name').order('name'),
+        supabase.from('vw_current_stock').select('retailer_id, product_id, qty_on_hand'),
+        supabase.from('sales_reports').select('retailer_id, period_end').order('period_end', { ascending: false }),
+        supabase
+          .from('sales_reports')
+          .select('retailer_id')
+          .gte('period_start', firstDayPrev.toISOString().split('T')[0])
+          .lt('period_start', firstDayCurrent.toISOString().split('T')[0]),
+        supabase
+          .from('sales_reports')
+          .select('period_end, sales_report_items(qty_sold)')
+          .gte('period_end', first.toISOString().split('T')[0]),
+        supabase.from('consignments').select('id', { count: 'exact', head: true }).eq('status', 'DRAFT'),
+      ])
+
       if (error) {
         console.error(error)
         return
       }
 
-      // Current stock for all retailers (from the ledger view)
-      const { data: stockData } = await supabase.from('vw_current_stock').select('retailer_id, product_id, qty_on_hand')
+      // Process stock
       const stockMap = new Map<string, number>()
       const productSet = new Set<string>()
       stockData?.forEach((s) => {
@@ -64,8 +91,7 @@ export default function SupplierPage() {
       })
       setProductsInStock(productSet.size)
 
-      // Latest declared period per retailer (read-only)
-      const { data: lastReports } = await supabase.from('sales_reports').select('retailer_id, period_end').order('period_end', { ascending: false })
+      // Process last report dates
       const lastMap = new Map<string, string>()
       lastReports?.forEach((r) => {
         if (!lastMap.has(r.retailer_id)) lastMap.set(r.retailer_id, r.period_end)
@@ -73,24 +99,11 @@ export default function SupplierPage() {
 
       setRetailers((data || []).map((r) => ({ ...r, totalStock: stockMap.get(r.id) || 0, lastReport: lastMap.get(r.id) || null })))
 
-      // Missing monthly reports (previous month) — unchanged rule
-      const now = new Date()
-      const firstDayPrev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-      const firstDayCurrent = new Date(now.getFullYear(), now.getMonth(), 1)
-      const { data: reports } = await supabase
-        .from('sales_reports')
-        .select('retailer_id')
-        .gte('period_start', firstDayPrev.toISOString().split('T')[0])
-        .lt('period_start', firstDayCurrent.toISOString().split('T')[0])
+      // Missing monthly reports
       const reportedIds = new Set(reports?.map((r) => r.retailer_id) || [])
       setMissingReports(new Set((data || []).map((r) => r.id).filter((id) => !reportedIds.has(id))))
 
-      // Declared sales per week (by report end date), last 26 weeks
-      const first = weekStart(new Date(Date.now() - (MAX_WEEKS - 1) * 7 * dayMs))
-      const { data: sales } = await supabase
-        .from('sales_reports')
-        .select('period_end, sales_report_items(qty_sold)')
-        .gte('period_end', first.toISOString().split('T')[0])
+      // Weekly sales breakdown
       const totals = new Array(MAX_WEEKS).fill(0)
       let last30 = 0
       let count30 = 0
@@ -113,8 +126,6 @@ export default function SupplierPage() {
       )
       setSales30(last30)
       setReports30(count30)
-
-      const { count } = await supabase.from('consignments').select('id', { count: 'exact', head: true }).eq('status', 'DRAFT')
       setDrafts(count || 0)
 
       // Money position per depot (BIZ-03); the dashboard stays usable if it fails
