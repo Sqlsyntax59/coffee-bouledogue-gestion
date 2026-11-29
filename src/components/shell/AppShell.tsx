@@ -9,7 +9,7 @@ import HelpBubble from '@/components/HelpBubble'
 import { useTheme } from '@/components/ui/theme'
 import { signOut } from '@/lib/auth'
 import CommandPalette, { type Command, useCommandHotkey } from './CommandPalette'
-import { NAV, isActive, type ShellRole } from './nav'
+import { NAV, NAV_TOOLS, isActive, type NavItem, type ShellRole } from './nav'
 
 const ITEM_H = 44 // px, keep in sync with the nav item height (h-11)
 const ITEM_GAP = 4
@@ -21,6 +21,7 @@ export default function AppShell({ role, children }: { role: ShellRole; children
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const items = NAV[role]
+  const tools = NAV_TOOLS[role]
   const activeIndex = items.findIndex((i) => isActive(i.href, pathname, role))
   const home = items[0].href
 
@@ -35,7 +36,7 @@ export default function AppShell({ role, children }: { role: ShellRole; children
 
   const commands: Command[] = useMemo(
     () => [
-      ...items.map((i) => ({
+      ...[...items, ...tools].map((i) => ({
         id: i.href,
         label: i.label,
         hint: i.hint,
@@ -52,7 +53,7 @@ export default function AppShell({ role, children }: { role: ShellRole; children
       },
       { id: 'logout', label: 'Se déconnecter', icon: 'logout', group: 'Session', run: logout },
     ],
-    [items, router, theme, toggle, logout]
+    [items, tools, router, theme, toggle, logout]
   )
 
   const roleLabel = role === 'supplier' ? 'Espace fournisseur' : 'Espace dépôt'
@@ -96,6 +97,33 @@ export default function AppShell({ role, children }: { role: ShellRole; children
     </ul>
   )
 
+  // Rubriques sous le séparateur : surbrillance propre (la barre glissante ne couvre que la liste principale).
+  const toolList = (list: NavItem[]) => (
+    <ul className="flex flex-col mt-4" style={{ gap: ITEM_GAP }}>
+      {list.map((item) => {
+        const active = pathname.startsWith(item.href)
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={`group relative flex items-center gap-3 h-11 px-3.5 rounded-ctrl text-[14px] transition-colors ${
+                active ? 'text-ink font-semibold bg-amber/10 ring-1 ring-inset ring-amber/25' : 'text-ink-2 hover:text-ink hover:bg-metal/10'
+              }`}
+            >
+              {active && <span aria-hidden="true" className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-amber shadow-[0_0_14px_2px_rgb(var(--c-accent)/0.7)]" />}
+              <Icon
+                name={item.icon}
+                className={`w-[18px] h-[18px] transition-colors ${active ? 'text-amber-ink' : 'text-ink-3 group-hover:text-ink-2'}`}
+              />
+              {item.label}
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
+
   const brand = (
     <Link href={home} aria-label="Accueil BouleDogue" className="flex items-center gap-3 rounded-ctrl">
       <span className="relative shrink-0">
@@ -125,9 +153,12 @@ export default function AppShell({ role, children }: { role: ShellRole; children
           <kbd className="ml-auto text-[11px] px-1.5 py-0.5 rounded-md border border-metal/35">Ctrl K</kbd>
         </button>
 
-        <nav aria-label="Navigation principale">{navList('rail')}</nav>
-        {/* Séparateur sous Export : emplacement des futures fonctions */}
-        {role === 'supplier' && <div className="hairline mt-4" aria-hidden="true" />}
+        <nav aria-label="Navigation principale">
+          {navList('rail')}
+          {/* Séparateur sous Export : rubriques complémentaires (Écran du shop) */}
+          {role === 'supplier' && <div className="hairline mt-4" aria-hidden="true" />}
+          {tools.length > 0 && toolList(tools)}
+        </nav>
 
         <div className="mt-auto pt-4">
           <div className="hairline mb-3" />
@@ -235,7 +266,7 @@ export default function AppShell({ role, children }: { role: ShellRole; children
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="glass backdrop-blur-xl absolute top-3 bottom-3 left-3 w-[min(300px,calc(100vw-1.5rem))] p-4 flex flex-col animate-[rise_380ms_cubic-bezier(0.16,1,0.3,1)_both]"
+            className="glass backdrop-blur-xl absolute top-3 bottom-3 left-3 w-[min(300px,calc(100vw-1.5rem))] p-4 flex flex-col overflow-y-auto overscroll-contain animate-[rise_380ms_cubic-bezier(0.16,1,0.3,1)_both]"
           >
             <div className="flex items-center justify-between mb-5">
               {brand}
@@ -243,8 +274,11 @@ export default function AppShell({ role, children }: { role: ShellRole; children
                 <Icon name="close" className="w-5 h-5" />
               </button>
             </div>
-            <nav aria-label="Navigation principale">{navList('drawer')}</nav>
-            <div className="hairline mt-4" aria-hidden="true" />
+            <nav aria-label="Navigation principale">
+              {navList('drawer')}
+              <div className="hairline mt-4" aria-hidden="true" />
+              {tools.length > 0 && toolList(tools)}
+            </nav>
             <div className="mt-auto pt-4">
               <div className="hairline mb-3" />
               <button type="button" onClick={logout} className="btn btn-ghost w-full justify-start h-10 px-3.5">

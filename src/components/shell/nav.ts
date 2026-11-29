@@ -22,6 +22,14 @@ export const NAV: Record<ShellRole, NavItem[]> = {
   ],
 }
 
+// Rubriques placées sous le séparateur du menu fournisseur (outils hors gestion des dépôts).
+export const NAV_TOOLS: Record<ShellRole, NavItem[]> = {
+  supplier: [
+    { href: '/supplier/shop-tv', label: 'Écran du shop', icon: 'tv', hint: 'Prévisualiser et disposer le menu TV' },
+  ],
+  retailer: [],
+}
+
 export function isActive(href: string, pathname: string, role: ShellRole) {
   const root = role === 'supplier' ? '/supplier' : '/retailer'
   return href === root ? pathname === root : pathname.startsWith(href)

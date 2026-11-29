@@ -42,6 +42,14 @@ export async function requireAdmin(request: NextRequest): Promise<AdminCheck> {
     return { ok: false, response: NextResponse.json({ error: 'Trop de requêtes — réessayez dans 1 minute' }, { status: 429 }) }
   }
 
+  return verifyAdmin(request)
+}
+
+/**
+ * Vérification Bearer token -> utilisateur -> rôle admin, sans limitation de débit
+ * (pour les routes qui appliquent leur propre limite, ex. /api/shop-tv/*).
+ */
+export async function verifyAdmin(request: NextRequest): Promise<AdminCheck> {
   const authHeader = request.headers.get('Authorization')
   const accessToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null
   if (!accessToken) {
