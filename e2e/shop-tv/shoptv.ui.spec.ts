@@ -12,8 +12,8 @@ const SENTINEL = process.env.MOCK_VPS_TOKEN || 'mock-vps-token-SENTINEL-7f3a'
 const SHOTS = process.env.SHOP_TV_SCREENSHOTS_DIR
 
 type MockState = {
-  published: { sections: { id: string; column: number; width: number; visible: boolean; fontScale: number; spacing: number }[] }
-  draft: { sections: { id: string; column: number; width: number; visible: boolean; fontScale: number; spacing: number }[] } | null
+  published: { theme?: string | null; sections: { id: string; column: number; width: number; visible: boolean; fontScale: number; spacing: number }[] }
+  draft: { theme?: string | null; sections: { id: string; column: number; width: number; visible: boolean; fontScale: number; spacing: number }[] } | null
   calls: { method: string; route: string }[]
 }
 const mockState = async (page: Page): Promise<MockState> => (await page.request.get(`${MOCK_TV}/__mock/state`)).json()
@@ -317,4 +317,37 @@ test('mise en page : aucun débordement horizontal, capture en édition', async 
   await selectCard(page, 'resines')
   await noHorizontalOverflow(page)
   await shot(page, '3-inspecteur')
+})
+
+test('thème de fond : aperçu instantané, annulation, enregistrement et publication', async ({ page }) => {
+  await openShopTv(page)
+  await expect(page.getByTestId('status-theme')).toContainText('Aucun')
+  await startEditing(page)
+  const select = page.getByLabel('Thème de l’écran')
+  await select.selectOption('noel')
+  await expect(frame(page).locator('body')).toHaveAttribute('data-theme', 'noel')
+  await expect(page.getByTestId('status-local')).toContainText('Non enregistrées')
+
+  // Annuler revient au thème précédent
+  await visibleBtn(page, /^Annuler$/).click()
+  await expect(select).toHaveValue('')
+  await expect(page.getByTestId('status-local')).toContainText('Aucune')
+
+  // Enregistrer le brouillon avec un thème
+  await select.selectOption('halloween')
+  await visibleBtn(page, /^Enregistrer/).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Brouillon enregistré' })).toBeVisible()
+  let st = await mockState(page)
+  expect(st.draft!.theme).toBe('halloween')
+  expect(st.published.theme ?? null).toBeNull()
+
+  // Publication : le thème est annoncé dans la confirmation
+  await visibleBtn(page, /^Publier/).click()
+  const dialog = page.getByRole('dialog', { name: 'Publier la disposition ?' })
+  await expect(dialog).toContainText('Halloween')
+  await dialog.getByRole('button', { name: 'Confirmer la publication' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'publiée et relue' })).toBeVisible()
+  st = await mockState(page)
+  expect(st.published.theme).toBe('halloween')
+  await expect(page.getByTestId('status-theme')).toContainText('Halloween')
 })

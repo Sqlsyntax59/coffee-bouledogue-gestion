@@ -8,12 +8,14 @@ import TvPreview, { type TvPreviewHandle } from '@/components/shop-tv/TvPreview'
 import LayoutBoard from '@/components/shop-tv/LayoutBoard'
 import SectionInspector from '@/components/shop-tv/SectionInspector'
 import { describeError, shopTvApi, type ApiError, type ShopTvState } from '@/components/shop-tv/client'
-import { labelOf, sameLayout, validateSections, withMissingCategories, type Layout, type Section } from '@/lib/shopTv/layout'
+import { THEMES, isTheme, labelOf, sameContent, themeLabel, validateSections, withMissingCategories, type Layout, type Section, type Theme } from '@/lib/shopTv/layout'
 
 type Remote = { published: Layout | null; draft: Layout | null; draftRevision: string | null }
 type Toast = { id: number; kind: 'ok' | 'crit' | 'info'; text: string }
 type Busy = null | 'load' | 'save' | 'publish' | 'restore'
 type Conflict = { action: 'save' | 'publish'; remote: Layout | null; remoteRevision: string | null }
+/** Instantané de l'état local (historique d'annulation) : disposition + thème. */
+type Snap = { s: Section[]; t: Theme | null }
 
 const COALESCE_MS = 800
 const HISTORY_MAX = 100
@@ -30,7 +32,8 @@ export default function ShopTvPage() {
   const [remote, setRemote] = useState<Remote>({ published: null, draft: null, draftRevision: null })
   const [loadError, setLoadError] = useState<string | null>(null)
   const [local, setLocal] = useState<Section[] | null>(null)
-  const [past, setPast] = useState<Section[][]>([])
+  const [theme, setTheme] = useState<Theme | null>(null)
+  const [past, setPast] = useState<Snap[]>([])
   const [mode, setMode] = useState<'view' | 'edit'>('view')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [busy, setBusy] = useState<Busy>('load')
@@ -59,9 +62,10 @@ export default function ShopTvPage() {
   }
 
   /** Référence « enregistrée » : le brouillon VPS, sinon la disposition publiée. */
-  const saved = remote.draft?.sections ?? remote.published?.sections ?? null
-  const localDirty = !!local && !!saved && !sameLayout(local, saved)
-  const draftUnpublished = !!remote.draft && !!remote.published && !sameLayout(remote.draft.sections, remote.published.sections)
+  const savedLayout = remote.draft ?? remote.published ?? null
+  const saved = savedLayout?.sections ?? null
+  const localDirty = !!local && !!savedLayout && !sameContent({ sections: local, theme }, savedLayout)
+  const draftUnpublished = !!remote.draft && !!remote.published && !sameContent(remote.draft, remote.published)
   const localErrors = useMemo(() => {
     if (!local) return []
     const v = validateSections(local)
@@ -84,8 +88,9 @@ export default function ShopTvPage() {
       if (!opts.keepLocal) {
         const base = draft ?? published
         setLocal(base ? withMissingCategories(base.sections, rest.categories) : null)
+        setTheme(base?.theme ?? null)
         setPast([])
-        setStartChoice(!!draft && !!published && !sameLayout(draft.sections, published.sections))
+        setStartChoice(!!draft && !!published && !sameContent(draft, published))
       }
     },
     []
@@ -115,17 +120,28 @@ export default function ShopTvPage() {
       const now = Date.now()
       const coalesce = lastEdit.current && lastEdit.current.key === key && now - lastEdit.current.at < COALESCE_MS
       lastEdit.current = { key, at: now }
-      if (!coalesce) setPast((p) => [...p.slice(-HISTORY_MAX + 1), local])
+      if (!coalesce) setPast((p) => [...p.slice(-HISTORY_MAX + 1), { s: local, t: theme }])
       setLocal(next)
       setStartChoice(false)
       announce(label)
     },
-    [local, announce]
+    [local, theme, announce]
   )
+
+  const changeTheme = (next: Theme | null) => {
+    if (!local || next === theme) return
+    setPast((p) => [...p.slice(-HISTORY_MAX + 1), { s: local, t: theme }])
+    lastEdit.current = null
+    setTheme(next)
+    setStartChoice(false)
+    announce(`Thème : ${themeLabel(next)}`)
+  }
 
   const undo = useCallback(() => {
     if (past.length === 0) return
-    setLocal(past[past.length - 1])
+    const prev = past[past.length - 1]
+    setLocal(prev.s)
+    setTheme(prev.t)
     setPast(past.slice(0, -1))
     lastEdit.current = null
     announce('Dernière modification annulée')
@@ -133,8 +149,9 @@ export default function ShopTvPage() {
 
   const discard = () => {
     if (!saved || !local) return
-    setPast((p) => [...p, local])
+    setPast((p) => [...p, { s: local, t: theme }])
     setLocal(withMissingCategories(saved, state?.categories ?? []))
+    setTheme(savedLayout?.theme ?? null)
     lastEdit.current = null
     toast('info', 'Modifications locales abandonnées')
   }
@@ -166,7 +183,7 @@ export default function ShopTvPage() {
     if (!local || busyRef.current) return
     if (localErrors.length) return toast('crit', localErrors[0])
     setBusyBoth('save')
-    const r = await shopTvApi.saveDraft(local, remote.draftRevision, force)
+    const r = await shopTvApi.saveDraft(local, theme, remote.draftRevision, force)
     setBusyBoth(null)
     if (!r.ok) return handleWriteError(r.err, 'save')
     setRemote((x) => ({ ...x, draft: r.data.draft, draftRevision: r.data.draftRevision }))
@@ -179,7 +196,7 @@ export default function ShopTvPage() {
     if (localErrors.length) return toast('crit', localErrors[0])
     setConfirm(null)
     setBusyBoth('publish')
-    const r = await shopTvApi.publish(local, remote.draftRevision, force)
+    const r = await shopTvApi.publish(local, theme, remote.draftRevision, force)
     setBusyBoth(null)
     if (!r.ok) return handleWriteError(r.err, 'publish')
     setRemote({ published: r.data.published ?? null, draft: r.data.draft, draftRevision: r.data.draftRevision })
@@ -203,6 +220,7 @@ export default function ShopTvPage() {
     setRemote({ published: r.data.published ?? null, draft: r.data.draft, draftRevision: r.data.draftRevision })
     const base = r.data.draft ?? r.data.published
     if (base) setLocal(withMissingCategories(base.sections, state?.categories ?? []))
+    setTheme(base?.theme ?? null)
     setPast([])
     setStartChoice(false)
     toast('ok', 'Disposition d’origine restaurée (brouillon et version publiée)')
@@ -216,8 +234,9 @@ export default function ShopTvPage() {
       setRemote((x) => ({ ...x, draft: c.remote, draftRevision: c.remoteRevision }))
       const base = c.remote ?? remote.published
       if (base && local) {
-        setPast((p) => [...p, local])
+        setPast((p) => [...p, { s: local, t: theme }])
         setLocal(withMissingCategories(base.sections, state?.categories ?? []))
+        setTheme(base.theme ?? null)
       }
       toast('info', 'Brouillon distant chargé')
     } else if (c.action === 'save') saveDraft(true)
@@ -251,8 +270,9 @@ export default function ShopTvPage() {
   const startFrom = (which: 'draft' | 'published') => {
     const base = which === 'draft' ? remote.draft : remote.published
     if (base && local) {
-      setPast((p) => [...p, local])
+      setPast((p) => [...p, { s: local, t: theme }])
       setLocal(withMissingCategories(base.sections, state?.categories ?? []))
+      setTheme(base.theme ?? null)
     }
     setStartChoice(false)
   }
@@ -349,6 +369,7 @@ export default function ShopTvPage() {
                 src={previewSrc}
                 targetOrigin={config.origin}
                 sections={editing ? local : null}
+                theme={editing ? theme : null}
                 title={editing ? 'Aperçu du brouillon du menu TV' : 'Menu TV publié'}
                 onStatus={setPreviewStatus}
               />
@@ -422,6 +443,7 @@ export default function ShopTvPage() {
                     apiReachable={state?.api.reachable ?? null}
                     problems={state?.api.problems ?? []}
                     publishedAt={publishedAt}
+                    publishedTheme={remote.published?.theme ?? null}
                     draftAt={draftAt}
                     hasDraft={!!remote.draft}
                     draftUnpublished={draftUnpublished}
@@ -435,6 +457,7 @@ export default function ShopTvPage() {
                   apiReachable={state?.api.reachable ?? null}
                   problems={state?.api.problems ?? []}
                   publishedAt={publishedAt}
+                  publishedTheme={remote.published?.theme ?? null}
                   draftAt={draftAt}
                   hasDraft={!!remote.draft}
                   draftUnpublished={draftUnpublished}
@@ -460,6 +483,22 @@ export default function ShopTvPage() {
                       </div>
                     </div>
                   )}
+
+                  <div>
+                    <label htmlFor="tv-theme" className="field-label">Thème de l’écran</label>
+                    <select
+                      id="tv-theme"
+                      className="field"
+                      value={theme ?? ''}
+                      onChange={(e) => changeTheme(isTheme(e.target.value) ? e.target.value : null)}
+                    >
+                      <option value="">{themeLabel(null)}</option>
+                      {THEMES.map((t) => (
+                        <option key={t.id} value={t.id}>{t.label}</option>
+                      ))}
+                    </select>
+                    <p className="mt-1.5 text-xs text-ink-3">Change uniquement l’image de fond : produits, prix et disposition restent identiques.</p>
+                  </div>
 
                   {unknownIds.length > 0 && (
                     <p className="text-xs text-warn-ink">Absente(s) du catalogue actuel : {unknownIds.join(', ')}</p>
@@ -532,6 +571,10 @@ export default function ShopTvPage() {
           <p>
             La disposition actuelle de l’éditeur va être enregistrée comme brouillon, puis publiée comme version officielle (<code>layout.json</code>).
           </p>
+          <p>
+            Thème : <strong className="text-ink">{themeLabel(theme)}</strong>
+            {(remote.published?.theme ?? null) !== theme && <span className="chip chip-amber ml-2">changement</span>}
+          </p>
           {isolated ? (
             <p className="alert alert-info">
               Phase de test : la télévision du shop utilise encore l’ancien moteur et n’affichera pas cette disposition. Seule la démonstration
@@ -602,6 +645,7 @@ function StatusList(p: {
   apiReachable: boolean | null
   problems: string[]
   publishedAt: string | null
+  publishedTheme: Theme | null
   draftAt: string | null
   hasDraft: boolean
   draftUnpublished: boolean
@@ -633,6 +677,7 @@ function StatusList(p: {
       {p.problems.length > 0 && <li className="text-xs text-warn-ink pl-7">{p.problems.join(' · ')}</li>}
       <li className="text-[11px] text-ink-3 pl-7 -mt-1">Ne renseigne pas sur l’état de la télévision (allumée ou non).</li>
       {row('upload', 'Dernière publication', p.publishedAt ?? 'Date non fournie par le VPS', 'status-published')}
+      {row('image', 'Thème affiché sur la TV', themeLabel(p.publishedTheme), 'status-theme')}
       {row(
         'save',
         'Brouillon VPS',

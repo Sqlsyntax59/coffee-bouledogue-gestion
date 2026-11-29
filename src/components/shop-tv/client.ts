@@ -1,7 +1,7 @@
 'use client'
 
 import { supabase } from '@/lib/supabaseClient'
-import type { Category, Layout, Section } from '@/lib/shopTv/layout'
+import type { Category, Layout, Section, Theme } from '@/lib/shopTv/layout'
 
 /** Appels navigateur -> routes /api/shop-tv/* (session Supabase en Bearer, comme /api/admin/*). Aucun secret VPS ici. */
 
@@ -59,10 +59,10 @@ async function call<T>(path: string, init?: { method?: 'GET' | 'POST'; body?: un
 
 export const shopTvApi = {
   state: () => call<ShopTvState>('/api/shop-tv/state'),
-  saveDraft: (sections: Section[], baseRevision: string | null, force = false) =>
-    call<WriteResult>('/api/shop-tv/draft', { method: 'POST', body: { sections, baseRevision, force } }),
-  publish: (sections: Section[], baseRevision: string | null, force = false) =>
-    call<WriteResult>('/api/shop-tv/publish', { method: 'POST', body: { sections, baseRevision, force } }),
+  saveDraft: (sections: Section[], theme: Theme | null, baseRevision: string | null, force = false) =>
+    call<WriteResult>('/api/shop-tv/draft', { method: 'POST', body: { sections, theme, baseRevision, force } }),
+  publish: (sections: Section[], theme: Theme | null, baseRevision: string | null, force = false) =>
+    call<WriteResult>('/api/shop-tv/publish', { method: 'POST', body: { sections, theme, baseRevision, force } }),
   restore: () => call<WriteResult>('/api/shop-tv/restore', { method: 'POST', body: { confirm: 'restore' } }),
 }
 

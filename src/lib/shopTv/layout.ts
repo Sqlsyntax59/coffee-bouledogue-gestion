@@ -29,10 +29,31 @@ export type Section = {
   spacing: number
 }
 
+/** Thèmes de fond du menu TV (contrat API : VALID_THEMES du VPS). null = fond habituel. */
+export const THEMES = [
+  { id: 'noel', label: 'Noël' },
+  { id: 'halloween', label: 'Halloween' },
+  { id: 'valentin', label: 'Saint-Valentin' },
+  { id: 'anniversaire', label: 'Anniversaire' },
+  { id: 'irlandais', label: 'Irlandais (Saint-Patrick)' },
+  { id: 'tropical', label: 'Tropical' },
+] as const
+
+export type Theme = (typeof THEMES)[number]['id']
+
+export function isTheme(v: unknown): v is Theme {
+  return typeof v === 'string' && THEMES.some((t) => t.id === v)
+}
+
+export function themeLabel(t: Theme | null | undefined): string {
+  return THEMES.find((x) => x.id === t)?.label ?? 'Aucun (fond habituel)'
+}
+
 export type Layout = {
   version?: number
   updatedAt?: string | null
   sections: Section[]
+  theme?: Theme | null
 }
 
 export type Category = { id: string; label: string }
@@ -140,6 +161,8 @@ export function parseLayout(input: unknown): Layout | null {
     version: isNum(input.version) ? input.version : undefined,
     updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : null,
     sections: res.sections,
+    // Valeur inconnue (moteur plus récent) : traitée comme « aucun thème » plutôt que de rejeter la disposition
+    theme: isTheme(input.theme) ? input.theme : null,
   }
 }
 
@@ -280,10 +303,19 @@ export function sameLayout(a: Section[] | null | undefined, b: Section[] | null 
   return fingerprint(a) === fingerprint(b)
 }
 
+/** Compare disposition ET thème (absent = null). */
+export function sameContent(
+  a: { sections: Section[]; theme?: Theme | null } | null | undefined,
+  b: { sections: Section[]; theme?: Theme | null } | null | undefined
+): boolean {
+  if (!a || !b) return !a && !b
+  return (a.theme ?? null) === (b.theme ?? null) && sameLayout(a.sections, b.sections)
+}
+
 /** Jeton de version d'un brouillon distant : updatedAt si fourni par le VPS, sinon empreinte du contenu. */
 export function revisionOf(layout: Layout | null): string | null {
   if (!layout) return null
-  return layout.updatedAt ? `t:${layout.updatedAt}` : `f:${fingerprint(layout.sections)}`
+  return layout.updatedAt ? `t:${layout.updatedAt}` : `f:${layout.theme ?? '-'}:${fingerprint(layout.sections)}`
 }
 
 /** Libellé d'affichage : libellé de la section, sinon celui du catalogue, sinon l'id. */
@@ -291,7 +323,7 @@ export function labelOf(s: Section, categories: Category[]): string {
   return s.label || categories.find((c) => c.id === s.id)?.label || s.id
 }
 
-/** Message prêt pour postMessage (§8). */
-export function previewMessage(sections: Section[]) {
-  return { type: 'coffee-layout-preview' as const, sections: normalize(sections) }
+/** Message prêt pour postMessage (§8, étendu au thème — mission 4). */
+export function previewMessage(sections: Section[], theme: Theme | null = null) {
+  return { type: 'coffee-layout-preview' as const, sections: normalize(sections), theme }
 }

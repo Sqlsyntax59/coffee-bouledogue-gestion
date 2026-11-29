@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 import {
   canNudge,
   clampSection,
+  isTheme,
+  sameContent,
+  themeLabel,
   fingerprint,
   locate,
   moveSection,
@@ -195,5 +198,32 @@ test.describe('lecture tolérante des réponses VPS', () => {
     const m = previewMessage(DEFAULT)
     expect(m.type).toBe('coffee-layout-preview')
     expect(m.sections).toEqual(DEFAULT)
+  })
+})
+
+test.describe('thème de fond (mission 4)', () => {
+  test('isTheme : seules les 6 valeurs du contrat VPS', () => {
+    for (const t of ['noel', 'halloween', 'valentin', 'anniversaire', 'irlandais', 'tropical']) expect(isTheme(t)).toBe(true)
+    for (const t of ['martien', 'Noel', '', null, undefined, 1]) expect(isTheme(t)).toBe(false)
+    expect(themeLabel(null)).toContain('Aucun')
+    expect(themeLabel('noel')).toBe('Noël')
+  })
+
+  test('parseLayout lit le thème, et tolère une valeur inconnue (→ aucun thème)', () => {
+    expect(parseLayout({ sections: DEFAULT, theme: 'noel' })?.theme).toBe('noel')
+    expect(parseLayout({ sections: DEFAULT })?.theme).toBeNull()
+    expect(parseLayout({ sections: DEFAULT, theme: 'martien' })?.theme).toBeNull()
+  })
+
+  test('sameContent compare aussi le thème ; absent = null', () => {
+    expect(sameContent({ sections: DEFAULT, theme: null }, { sections: DEFAULT })).toBe(true)
+    expect(sameContent({ sections: DEFAULT, theme: 'noel' }, { sections: DEFAULT, theme: null })).toBe(false)
+    expect(sameContent({ sections: DEFAULT, theme: 'noel' }, { sections: [...DEFAULT].reverse(), theme: 'noel' })).toBe(true)
+  })
+
+  test('révision par empreinte et message d’aperçu incluent le thème', () => {
+    expect(revisionOf({ sections: DEFAULT, theme: 'noel' })).not.toBe(revisionOf({ sections: DEFAULT, theme: null }))
+    expect(previewMessage(DEFAULT, 'halloween').theme).toBe('halloween')
+    expect(previewMessage(DEFAULT).theme).toBeNull()
   })
 })
