@@ -14,8 +14,9 @@ import { previewMessage, type Section } from '@/lib/shopTv/layout'
 export const TV_W = 1920
 export const TV_H = 1080
 const THROTTLE_MS = 150
-// Renvoi périodique : le moteur relit layout.draft.json toutes les 10 s, ce qui peut écraser
-// l'aperçu local. Tant que Hermes n'a pas appliqué le correctif proposé, on réapplique.
+// Renvoi périodique de secours, uniquement pour un moteur sans accusé de réception (ancienne
+// version qui pouvait écraser l'aperçu en relisant layout.draft.json). Le moteur corrigé
+// (mission 4) conserve l'aperçu et répond « coffee-layout-preview-ack » : le renvoi s'arrête.
 const KEEPALIVE_MS = 2_500
 const LOAD_SLOW_MS = 15_000
 
@@ -88,10 +89,10 @@ const TvPreview = forwardRef<TvPreviewHandle, Props>(function TvPreview({ src, t
   }, [sections, loaded, send])
 
   useEffect(() => {
-    if (!sections || !loaded) return
+    if (!sections || !loaded || acked) return
     const t = setInterval(send, KEEPALIVE_MS)
     return () => clearInterval(t)
-  }, [sections, loaded, send])
+  }, [sections, loaded, acked, send])
 
   // Accusé de réception optionnel (proposé à Hermes) : n'est pris en compte que depuis l'origine du moteur
   useEffect(() => {

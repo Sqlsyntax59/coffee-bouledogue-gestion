@@ -147,6 +147,8 @@ test('déplacement à la souris ou au doigt + aperçu instantané par postMessag
   const tvCard = frame(page).locator('[data-id="infusions"]')
   await expect(tvCard).toHaveAttribute('data-source', 'message')
   expect(await tvCard.evaluate((el) => (el as HTMLElement).style.gridColumn)).toMatch(/^1 \/ span 1/)
+  // Accusé de réception du moteur (mission 4) affiché dans l'interface
+  await expect(page.getByTestId('preview-sync')).toHaveText('Aperçu instantané confirmé par le moteur TV')
   await noHorizontalOverflow(page)
   await shot(page, '2-edition')
 })

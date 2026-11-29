@@ -182,6 +182,7 @@ if (DRAFT) window.addEventListener('message', (ev) => {
   if (!PREVIEW_ALLOWED_ORIGINS.includes(ev.origin)) return;
   const m = ev.data; if (!m || m.type !== 'coffee-layout-preview' || !Array.isArray(m.sections)) return;
   received++; render(m.sections, 'message');
+  if (new URLSearchParams(location.search).get('ack') !== '0') ev.source.postMessage({ type: 'coffee-layout-preview-ack' }, ev.origin);
 });
 poll(); setInterval(poll, 10000);
 </script></body></html>`
