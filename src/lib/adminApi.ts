@@ -2,18 +2,36 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js'
 import { isRateLimited } from '@/lib/rateLimiter'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+let client: SupabaseClient | null = null
 
-if (!supabaseUrl || !supabaseServiceKey) {
-  throw new Error('Missing Supabase environment variables')
+/**
+ * Client service-role créé au premier usage (et non au chargement du module) : un déploiement
+ * sans SUPABASE_SERVICE_ROLE_KEY (previews Vercel) se construit normalement ; seules les routes
+ * qui l'utilisent échouent, avec une erreur serveur, au moment de l'appel.
+ */
+function getAdminClient(): SupabaseClient {
+  if (client) return client
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error('Missing Supabase environment variables')
+  }
+  client = createClient(supabaseUrl, supabaseServiceKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  })
+  return client
 }
 
 // Service-role client: bypasses RLS. Server-side only, never import from client code.
-export const adminClient: SupabaseClient = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: {
-    autoRefreshToken: false,
-    persistSession: false,
+// Proxy paresseux : les appels existants (adminClient.from, .auth, .rpc…) restent inchangés.
+export const adminClient: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    const real = getAdminClient()
+    const value = Reflect.get(real, prop, real)
+    return typeof value === 'function' ? value.bind(real) : value
   },
 })
 

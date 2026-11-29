@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { adminClient } from '@/lib/adminApi'
 import { timingSafeEqual } from 'crypto'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 const cronSecret = process.env.CRON_SECRET
 const resendApiKey = process.env.RESEND_API_KEY
 const reminderFromEmail = process.env.REMINDER_FROM_EMAIL || 'Depot Supervision <no-reply@example.com>'
@@ -13,10 +11,6 @@ function getAppUrl(): string {
   return url
 }
 const reminderDay = parseInt(process.env.REMINDER_DAY_OF_MONTH || '4', 10)
-
-const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
 
 function getTargetPeriod(): { label: string; firstDay: string; nextMonth: string } {
   const now = new Date()
