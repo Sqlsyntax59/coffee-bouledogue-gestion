@@ -122,6 +122,8 @@ const CATEGORIES = [
   { id: 'bonbons', label: 'Bonbons' },
   { id: 'infusions', label: 'Infusions' },
 ]
+// Valeurs du contrat VPS (VALID_THEMES de coffee_layout_api.py)
+const VALID_THEMES = ['noel', 'halloween', 'valentin', 'anniversaire', 'irlandais', 'tropical']
 let tick = 0
 const stamp = () => new Date(Date.UTC(2026, 10, 29, 2, 46, 0) + ++tick * 1000).toISOString().replace('.000', '')
 const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -129,8 +131,8 @@ let st
 function reset(withDraft = false) {
   st = {
     mode: 'ok',
-    published: { version: 1, updatedAt: '2026-11-29T02:46:00Z', sections: clone(DEFAULT) },
-    draft: withDraft ? { version: 1, updatedAt: '2026-11-29T02:46:00Z', sections: clone(DEFAULT) } : null,
+    published: { version: 1, updatedAt: '2026-11-29T02:46:00Z', sections: clone(DEFAULT), theme: null },
+    draft: withDraft ? { version: 1, updatedAt: '2026-11-29T02:46:00Z', sections: clone(DEFAULT), theme: null } : null,
     calls: [],
     badAuth: 0,
   }
@@ -165,6 +167,7 @@ const DRAFT = new URLSearchParams(location.search).get('draft') === '1';
 const PREVIEW_ALLOWED_ORIGINS = [${JSON.stringify(APP_ORIGIN)}];
 let LAYOUT_JSON = null, sig = '', received = 0;
 document.getElementById('mode').textContent = DRAFT ? 'MODE BROUILLON' : 'MODE TV';
+function applyTheme(t){ document.body.dataset.theme = t || 'none'; }
 function render(sections, source){
   const s = JSON.stringify(sections); if (s === sig) return; sig = s;
   const g = document.getElementById('g'); g.innerHTML = '';
@@ -176,12 +179,12 @@ function render(sections, source){
   document.body.dataset.received = String(received);
 }
 async function poll(){
-  try { const r = await fetch(DRAFT ? 'layout.draft.json' : 'layout.json', {cache:'no-store'}); if (r.ok) { LAYOUT_JSON = await r.json(); render(LAYOUT_JSON.sections, 'file'); } } catch(e) {}
+  try { const r = await fetch(DRAFT ? 'layout.draft.json' : 'layout.json', {cache:'no-store'}); if (r.ok) { LAYOUT_JSON = await r.json(); render(LAYOUT_JSON.sections, 'file'); applyTheme(LAYOUT_JSON.theme); } } catch(e) {}
 }
 if (DRAFT) window.addEventListener('message', (ev) => {
   if (!PREVIEW_ALLOWED_ORIGINS.includes(ev.origin)) return;
   const m = ev.data; if (!m || m.type !== 'coffee-layout-preview' || !Array.isArray(m.sections)) return;
-  received++; render(m.sections, 'message');
+  received++; render(m.sections, 'message'); applyTheme(m.theme);
   if (new URLSearchParams(location.search).get('ack') !== '0') ev.source.postMessage({ type: 'coffee-layout-preview-ack' }, ev.origin);
 });
 poll(); setInterval(poll, 10000);
@@ -226,7 +229,9 @@ http
       if (st.mode === 'draft422') return send(res, 422, { error: 'forced validation error' })
       const err = validate(body.sections)
       if (err) return send(res, 422, { error: err })
-      st.draft = { version: 1, updatedAt: stamp(), sections: body.sections }
+      const theme = body.theme === undefined ? null : body.theme
+      if (theme !== null && !VALID_THEMES.includes(theme)) return send(res, 422, { error: `theme invalide: '${theme}'` })
+      st.draft = { version: 1, updatedAt: stamp(), sections: body.sections, theme }
       return send(res, 200, st.draft)
     }
     if (req.method === 'POST' && route === '/layout/publish') {
@@ -235,7 +240,7 @@ http
       return send(res, 200, st.published)
     }
     if (req.method === 'POST' && route === '/layout/restore') {
-      st.published = { version: 1, updatedAt: stamp(), sections: clone(DEFAULT) }
+      st.published = { version: 1, updatedAt: stamp(), sections: clone(DEFAULT), theme: null }
       st.draft = clone(st.published)
       return send(res, 200, st.published)
     }

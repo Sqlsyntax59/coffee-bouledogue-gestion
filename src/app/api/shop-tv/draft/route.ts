@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   const body = parseWriteBody(json.body)
   if (!body.ok) return body.response
 
-  const saved = await saveDraft(body.sections, body.baseRevision, body.force)
+  const saved = await saveDraft(body.sections, body.theme, body.baseRevision, body.force)
   if (!saved.ok) return saved.response
   return NextResponse.json({ draft: saved.draft, draftRevision: saved.revision }, noStore)
 }

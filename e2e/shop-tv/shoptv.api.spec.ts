@@ -218,3 +218,41 @@ test.describe('absence d’exposition du jeton', () => {
     }
   })
 })
+
+test.describe('thème de fond (mission 4)', () => {
+  test('brouillon avec thème : enregistré, publié inchangé, renvoyé par state', async ({ request }) => {
+    const base = (await (await request.get('/api/shop-tv/state', { headers: auth(admin) })).json()).draftRevision
+    const r = await request.post('/api/shop-tv/draft', { headers: auth(admin), data: { sections: DEFAULT, theme: 'noel', baseRevision: base } })
+    expect(r.status()).toBe(200)
+    expect((await r.json()).draft.theme).toBe('noel')
+    const st = await mock.state(request)
+    expect(st.draft.theme).toBe('noel')
+    expect(st.published.theme).toBeNull()
+    const state = await (await request.get('/api/shop-tv/state', { headers: auth(admin) })).json()
+    expect(state.draft.theme).toBe('noel')
+    expect(state.published.theme).toBeNull()
+  })
+
+  test('thème inconnu : 422 local, aucune écriture vers le VPS', async ({ request }) => {
+    const r = await request.post('/api/shop-tv/draft', { headers: auth(admin), data: { sections: DEFAULT, theme: 'martien', force: true } })
+    expect(r.status()).toBe(422)
+    expect((await mock.state(request)).calls).toHaveLength(0)
+  })
+
+  test('un changement de thème seul suffit à détecter une modification concurrente', async ({ request }) => {
+    const base = (await (await request.get('/api/shop-tv/state', { headers: auth(admin) })).json()).draftRevision
+    await request.post(`${MOCK_TV}/__mock/draft`, { data: { version: 1, updatedAt: '2026-11-29T22:00:00Z', sections: DEFAULT, theme: 'halloween' } })
+    const r = await request.post('/api/shop-tv/draft', { headers: auth(admin), data: { sections: DEFAULT, theme: 'noel', baseRevision: base } })
+    expect(r.status()).toBe(409)
+  })
+
+  test('publier recopie le thème ; restaurer le remet à null', async ({ request }) => {
+    const base = (await (await request.get('/api/shop-tv/state', { headers: auth(admin) })).json()).draftRevision
+    const p = await request.post('/api/shop-tv/publish', { headers: auth(admin), data: { sections: DEFAULT, theme: 'tropical', baseRevision: base } })
+    expect(p.status()).toBe(200)
+    expect((await p.json()).published.theme).toBe('tropical')
+    expect((await mock.state(request)).published.theme).toBe('tropical')
+    const r = await request.post('/api/shop-tv/restore', { headers: auth(admin), data: { confirm: 'restore' } })
+    expect((await r.json()).published.theme).toBeNull()
+  })
+})

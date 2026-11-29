@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { previewMessage, type Section } from '@/lib/shopTv/layout'
+import { previewMessage, type Section, type Theme } from '@/lib/shopTv/layout'
 
 /**
  * Prévisualisation réelle : le moteur TV du VPS est chargé tel quel dans une iframe,
@@ -26,11 +26,12 @@ type Props = {
   src: string
   targetOrigin: string
   sections: Section[] | null
+  theme?: Theme | null
   title: string
   onStatus?: (s: { loaded: boolean; slow: boolean; acked: boolean; lastSentAt: number | null }) => void
 }
 
-const TvPreview = forwardRef<TvPreviewHandle, Props>(function TvPreview({ src, targetOrigin, sections, title, onStatus }, ref) {
+const TvPreview = forwardRef<TvPreviewHandle, Props>(function TvPreview({ src, targetOrigin, sections, theme = null, title, onStatus }, ref) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [scale, setScale] = useState(0)
@@ -40,11 +41,13 @@ const TvPreview = forwardRef<TvPreviewHandle, Props>(function TvPreview({ src, t
   const [acked, setAcked] = useState(false)
   const [lastSentAt, setLastSentAt] = useState<number | null>(null)
   const sectionsRef = useRef(sections)
+  const themeRef = useRef(theme)
   const loadedRef = useRef(false)
   const lastSendRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   sectionsRef.current = sections
+  themeRef.current = theme
 
   useImperativeHandle(ref, () => ({
     reload: () => setNonce((n) => n + 1),
@@ -71,7 +74,7 @@ const TvPreview = forwardRef<TvPreviewHandle, Props>(function TvPreview({ src, t
     const win = frameRef.current?.contentWindow
     const current = sectionsRef.current
     if (!win || !loadedRef.current || !current) return
-    win.postMessage(previewMessage(current), targetOrigin)
+    win.postMessage(previewMessage(current, themeRef.current), targetOrigin)
     lastSendRef.current = Date.now()
     setLastSentAt(lastSendRef.current)
   }, [targetOrigin])
@@ -86,7 +89,7 @@ const TvPreview = forwardRef<TvPreviewHandle, Props>(function TvPreview({ src, t
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
-  }, [sections, loaded, send])
+  }, [sections, theme, loaded, send])
 
   useEffect(() => {
     if (!sections || !loaded || acked) return

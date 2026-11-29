@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { guardShopTv, noStore } from '@/lib/shopTv/guard'
 import { readJson, upstream, upstreamFailure, withWriteLock } from '@/lib/shopTv/server'
 import { parseWriteBody, saveDraft } from '@/lib/shopTv/actions'
-import { parseLayout, sameLayout } from '@/lib/shopTv/layout'
+import { parseLayout, sameContent } from '@/lib/shopTv/layout'
 
 /**
  * POST /api/shop-tv/publish — publication explicite :
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   if (!body.ok) return body.response
 
   const result = await withWriteLock(async () => {
-    const saved = await saveDraft(body.sections, body.baseRevision, body.force)
+    const saved = await saveDraft(body.sections, body.theme, body.baseRevision, body.force)
     if (!saved.ok) return saved.response
 
     const p = await upstream({ method: 'POST', path: '/layout/publish', auth: true })
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const r = await upstream({ method: 'GET', path: '/layout/published', auth: false })
     if (!r.ok) return upstreamFailure(r)
     const published = parseLayout(r.data)
-    if (!published || !sameLayout(published.sections, body.sections)) {
+    if (!published || !sameContent(published, body)) {
       return NextResponse.json(
         { error: 'Publication effectuée mais la disposition relue diffère de celle envoyée', code: 'publish_mismatch', published },
         { status: 502 }
