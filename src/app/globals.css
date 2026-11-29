@@ -835,3 +835,26 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   Écran du shop : prévisualisation TV et curseurs de réglage
+   ========================================================================== */
+
+@layer components {
+  .tv-frame:fullscreen {
+    aspect-ratio: auto;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+  }
+
+  .tv-range {
+    accent-color: rgb(var(--c-accent));
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+}
+
+@media (max-width: 639px) {
+  .tv-toolbar .btn { min-height: 2.75rem; padding-inline: 0.6rem; font-size: 0.8125rem; }
+}
