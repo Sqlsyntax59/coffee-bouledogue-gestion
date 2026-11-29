@@ -15,3 +15,7 @@ test-results/
 playwright-report/
 
 *.tsbuildinfo
+
+# Sauvegardes locales de la base (jamais dans git)
+sauvegardes/
+*.dump
