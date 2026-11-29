@@ -1,5 +1,7 @@
 # STATUS — Phase 2 : consolidation et préparation bêta
 
+> **Mise à jour 2026-11-28.** Ce document décrit l'état au 2026-11-24 et n'est plus à jour sur deux points : la release a été fusionnée dans `main` (la branche s'appelle `main`, pas `master` ; il n'y a plus ni branche `release/1.4.0-beta.1` ni PR en brouillon) ; les migrations 0001 à 0027 sont appliquées sur la base Supabase de production (vérifié le 2026-11-28 avec une requête en lecture seule). Restent ouverts : vérifier quel commit Vercel sert en production, sauvegarde de production datée et contrôlée (C2) et risque SEC-02 accepté.
+
 **Statut : BLOCKED (intervention humaine requise pour passer en staging/production).**
 Tout ce qui pouvait être fait localement, sans accès distant et sans décision métier, est terminé et validé. Mis à jour le 2026-11-24.
 

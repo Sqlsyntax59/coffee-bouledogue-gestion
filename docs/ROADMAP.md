@@ -92,7 +92,7 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 - RLS Tests: 11/11 PASSING
 - Supabase Warnings: 0 (auth_rls_initplan, multiple_permissive_policies)
 - Supabase Errors: 0 (security_definer_view)
-- Deployment: Vercel auto depuis master
+- Deployment: Vercel auto depuis main
 
 ---
 
@@ -208,7 +208,7 @@ Système de gestion de consignation CBD pour fournisseur et buralistes, avec sui
 
 **CI/CD**
 - ✅ Fix CI : placeholder SUPABASE_SERVICE_ROLE_KEY
-- ✅ GitHub Actions actif sur push master
+- ✅ GitHub Actions actif sur push main
 
 **Corrections**
 - ✅ Fix unicode escapes (\u00e9 → é)

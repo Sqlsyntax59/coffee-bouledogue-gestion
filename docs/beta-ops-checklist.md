@@ -9,7 +9,7 @@
 
 ### Vérification du workflow `.github/workflows/ci.yml`
 
-- [ ] Le workflow se déclenche sur `push` vers `master` ET `pull_request` vers `master`
+- [ ] Le workflow se déclenche sur `push` vers `main` ET `pull_request` vers `main`
 - [ ] Il utilise Node.js 20 avec cache npm (`actions/setup-node@v4`)
 - [ ] Il exécute `npm ci` (installation propre et reproductible)
 - [ ] Il exécute `npm run build` avec les env vars Supabase injectées
@@ -18,7 +18,7 @@
 
 ### Pour activer
 
-Le workflow est déjà en place. Il suffit de pousser sur `master` ou créer une Pull Request ciblant `master` pour déclencher le pipeline.
+Le workflow est déjà en place. Il suffit de pousser sur `main` ou créer une Pull Request ciblant `main` pour déclencher le pipeline.
 
 ### Secrets GitHub à configurer (optionnel, pour un vrai build)
 
@@ -122,7 +122,7 @@ Le workflow est déjà en place. Il suffit de pousser sur `master` ou créer une
 
 ### Infrastructure
 
-- [ ] CI passe sur `master` (build OK)
+- [ ] CI passe sur `main` (build OK)
 - [ ] Secrets GitHub configurés (au minimum les placeholders suffisent)
 - [ ] `CRON_SECRET` généré avec une valeur aléatoire longue :
   ```bash
