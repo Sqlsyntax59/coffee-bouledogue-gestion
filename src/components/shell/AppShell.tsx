@@ -126,6 +126,8 @@ export default function AppShell({ role, children }: { role: ShellRole; children
         </button>
 
         <nav aria-label="Navigation principale">{navList('rail')}</nav>
+        {/* Séparateur sous Export : emplacement des futures fonctions */}
+        {role === 'supplier' && <div className="hairline mt-4" aria-hidden="true" />}
 
         <div className="mt-auto pt-4">
           <div className="hairline mb-3" />
@@ -242,6 +244,7 @@ export default function AppShell({ role, children }: { role: ShellRole; children
               </button>
             </div>
             <nav aria-label="Navigation principale">{navList('drawer')}</nav>
+            <div className="hairline mt-4" aria-hidden="true" />
             <div className="mt-auto pt-4">
               <div className="hairline mb-3" />
               <button type="button" onClick={logout} className="btn btn-ghost w-full justify-start h-10 px-3.5">
