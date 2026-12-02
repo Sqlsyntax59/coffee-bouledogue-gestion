@@ -151,7 +151,7 @@ function validate(sections) {
     if (s.width !== undefined && s.width !== 1 && s.width !== 2) return `${s.id}: width must be 1 or 2`
     if (s.width === 2 && s.column === 3) return `${s.id}: width=2 not allowed in column 3`
     if (s.height !== undefined && s.height !== 'auto' && !(typeof s.height === 'number' && s.height >= 60 && s.height <= 4000)) return `${s.id}: bad height`
-    if (s.fontScale !== undefined && !(s.fontScale >= 0.8 && s.fontScale <= 1.3)) return `${s.id}: bad fontScale`
+    if (s.fontScale !== undefined && !(s.fontScale >= 0.8 && s.fontScale <= 3)) return `${s.id}: bad fontScale`
     if (s.spacing !== undefined && !(s.spacing >= 0 && s.spacing <= 40)) return `${s.id}: bad spacing`
   }
   if (!sections.some((s) => s.visible !== false)) return 'at least one section must be visible'
