@@ -68,9 +68,12 @@ test.describe('validateSections — contrat §2/3', () => {
     expect(errorsOf([{ ...DEFAULT[0], height: '100px' }]).join()).toContain('hauteur')
   })
 
-  test('fontScale 0.8–1.3, spacing 0–40', () => {
+  test('fontScale 0.8–3, spacing 0–40', () => {
     expect(errorsOf([{ ...DEFAULT[0], fontScale: 0.79 }]).join()).toContain('texte')
-    expect(errorsOf([{ ...DEFAULT[0], fontScale: 1.31 }]).join()).toContain('texte')
+    expect(errorsOf([{ ...DEFAULT[0], fontScale: 3.01 }]).join()).toContain('texte')
+    expect(errorsOf([{ ...DEFAULT[0], fontScale: 1.3 }]).join()).toEqual('')
+    expect(errorsOf([{ ...DEFAULT[0], fontScale: 2 }]).join()).toEqual('')
+    expect(errorsOf([{ ...DEFAULT[0], fontScale: 3 }]).join()).toEqual('')
     expect(errorsOf([{ ...DEFAULT[0], spacing: 41 }]).join()).toContain('espacement')
     expect(errorsOf([{ ...DEFAULT[0], spacing: -1 }]).join()).toContain('espacement')
   })
@@ -141,8 +144,8 @@ test.describe('conversion des déplacements en column/order', () => {
 
 test.describe('réglages bornés', () => {
   test('clampSection ramène dans les bornes', () => {
-    const s = clampSection({ ...DEFAULT[0], column: 3, width: 2, fontScale: 2, spacing: 99, height: 10 })
-    expect(s).toMatchObject({ column: 3, width: 1, fontScale: 1.3, spacing: 40, height: 60 })
+    const s = clampSection({ ...DEFAULT[0], column: 3, width: 2, fontScale: 4, spacing: 99, height: 10 })
+    expect(s).toMatchObject({ column: 3, width: 1, fontScale: 3, spacing: 40, height: 60 })
   })
 })
 
